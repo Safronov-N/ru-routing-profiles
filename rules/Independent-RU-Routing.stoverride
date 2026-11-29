@@ -62,6 +62,13 @@ rule-providers:
     url: https://raw.githubusercontent.com/Safronov-N/ru-routing-profiles/main/stash/rules/direct-ip.yaml
     path: ./rule-providers/ru-direct-ip.yaml
     interval: 21600
+  telegram-ip:
+    type: http
+    behavior: ipcidr
+    format: text
+    url: https://core.telegram.org/resources/cidr.txt
+    path: ./rule-providers/telegram-ip.text
+    interval: 21600
 
 # Замена исключает перехват трафика прежними правилами подписки.
 rules: #!replace
@@ -98,6 +105,7 @@ rules: #!replace
   - 'RULE-SET,ru-proxy-refilter-domain,RU-PROXY'
   - 'RULE-SET,ru-direct-domain,DIRECT'
   - 'RULE-SET,ru-direct-foreign-domain,DIRECT'
+  - 'RULE-SET,telegram-ip,RU-PROXY,no-resolve'
   - 'RULE-SET,ru-direct-ip,DIRECT'
   - 'GEOIP,RU,DIRECT'
   - 'MATCH,RU-PROXY'

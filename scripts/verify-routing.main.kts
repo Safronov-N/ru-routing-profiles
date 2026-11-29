@@ -1244,6 +1244,8 @@ data class StashOverrideCheck(
     val ruleLines: List<String>
 )
 
+val telegramIpProvider = "telegram-ip"
+
 fun stashQuotedValue(value: String): String {
     check(Regex("'(?:[^']|'')*'").matches(value)) { "Некорректная YAML-строка Stash: $value" }
     return value.substring(1, value.length - 1).replace("''", "'")
@@ -1281,7 +1283,9 @@ fun readStashOverride(path: Path): StashOverrideCheck {
             line.startsWith("  ") && !line.startsWith("   ") -> {
                 check(line.endsWith(':')) { "$path: некорректный заголовок provider: $line" }
                 val name = line.trim().removeSuffix(":")
-                check(Regex("ru-[a-z-]+").matches(name)) { "$path: неизвестное имя provider $name" }
+                check(name == telegramIpProvider || Regex("ru-[a-z-]+").matches(name)) {
+                    "$path: неизвестное имя provider $name"
+                }
                 val provider = StashProviderCheck()
                 check(providers.put(name, provider) == null) { "$path: повторный provider $name" }
                 current = provider
@@ -1481,10 +1485,21 @@ fun verifyStash() {
                 .replace('_', '-')
         "ru-$slug"
     }
-    check(remote.providers.keys == sourceLists.keys) {
+    check(remote.providers.keys == sourceLists.keys + telegramIpProvider) {
         "Stash подключает не все исходные списки или содержит посторонний provider"
     }
+    check(remote.providers.getValue(telegramIpProvider).fields == linkedMapOf(
+        "type" to "http",
+        "behavior" to "ipcidr",
+        "format" to "text",
+        "url" to "https://core.telegram.org/resources/cidr.txt",
+        "path" to "./rule-providers/$telegramIpProvider.text",
+        "interval" to "21600"
+    )) { "Stash: неверные параметры официального IP-списка Telegram" }
+    // Диапазоны для офлайн-проверки IPv4 и IPv6. Актуальный список загружает Stash.
+    val telegramRanges = listOf("149.154.160.0/20", "2001:b28:f23d::/48")
     val decodedProviders = linkedMapOf<String, List<String>>()
+    decodedProviders[telegramIpProvider] = stashPayloadRules(telegramRanges, "ipcidr")
     var payloadCount = 0
     sourceLists.forEach { (providerName, sourceName) ->
         val remoteProvider = checkNotNull(remote.providers[providerName])
@@ -1531,6 +1546,9 @@ fun verifyStash() {
             activeLines(Path.of("rules", sourceName)).filter {
                 it.startsWith("DOMAIN-KEYWORD,") || it.startsWith("DOMAIN-WILDCARD,")
             }.forEach { expectedOrder.add("$it,$policy") }
+            if (sourceName == "DIRECT_IP.list") {
+                expectedOrder.add("RULE-SET,$telegramIpProvider,RU-PROXY,no-resolve")
+            }
             expectedOrder.add("RULE-SET,$provider,$policy")
         } else {
             expectedOrder.add(parts.mapIndexed { index, part ->
@@ -1558,9 +1576,9 @@ fun verifyStash() {
         val parts = line.split(',').map { if (it == "RU-PROXY") "PROXY" else it }
         when (parts[0]) {
             "RULE-SET" -> {
-                check(parts.size == 3) { "Stash: некорректная ссылка RULE-SET: $line" }
+                val suffix = parts.getOrNull(3)?.let { ",$it" }.orEmpty()
                 checkNotNull(decodedProviders[parts[1]]).map { rule ->
-                    parseInlineRule("$rule,${parts[2]}", "stash:${parts[1]}")
+                    parseInlineRule("$rule,${parts[2]}$suffix", "stash:${parts[1]}")
                 }
             }
             "MATCH" -> listOf(parseInlineRule("FINAL,${parts[1]}", "stash:rules"))
@@ -1640,6 +1658,12 @@ fun verifyStash() {
     check(knownProxyRu.first.policy == "PROXY" && knownProxyRu.second == 0) {
         "Stash: российский IP не должен переопределять доменное правило PROXY"
     }
+    listOf("149.154.167.51", "2001:b28:f23d::1").forEach { address ->
+        val (rule, lookups) = routeWithDns(address)
+        check(rule.source == "stash:$telegramIpProvider" && rule.policy == "PROXY" && rule.noResolve && lookups == 0) {
+            "Stash: $address должен совпадать с IP-правилом Telegram без DNS"
+        }
+    }
     val unknownPrivate = routeWithDns("unlisted-routing-check.example", "10.1.2.3")
     check(unknownPrivate.first.policy == "DIRECT" && unknownPrivate.second == 1) {
         "Stash: private DNS-ответ должен обрабатываться после доменной фазы"
@@ -1653,7 +1677,7 @@ fun verifyStash() {
         "Stash: неизвестный зарубежный адрес должен попадать в MATCH после IP-фазы"
     }
     verifyStashDns(remote, decodedProviders)
-    println("Stash: ${sourceLists.size} автообновляемых providers, $payloadCount записей проверены")
+    println("Stash: ${remote.providers.size} автообновляемых providers, $payloadCount локальных записей проверены")
     println("Stash: ${expectations.size} маршрутов, локальные сети, mDNS и порядок DNS/IP проверены")
 }
 

@@ -86,6 +86,7 @@ val expectedListNames =
         "DIRECT_IP.list"
     )
 val repositoryBaseUrl = "https://raw.githubusercontent.com/Safronov-N/ru-routing-profiles/main"
+val telegramIpProvider = "telegram-ip"
 val outputDirectory = Path.of("stash")
 val providers = linkedMapOf<String, StashProvider>()
 val stashRules = mutableListOf<String>()
@@ -211,6 +212,9 @@ check(firstDomainIndex >= 0) { "Не найдена доменная фаза St
 // Stash может обслуживать IPv6 независимо от ipv6=false в исходном Shadowrocket-профиле.
 val localRules = (privateIpv6Rules + mdnsRules + localDomainRules).filterNot { it in stashRules }
 stashRules.addAll(firstDomainIndex, localRules)
+val directIpIndex = stashRules.indexOf("RULE-SET,ru-direct-ip,DIRECT")
+check(directIpIndex >= 0) { "Не найдено правило для российских IP" }
+stashRules.add(directIpIndex, "RULE-SET,$telegramIpProvider,RU-PROXY,no-resolve")
 
 val generatedFiles = linkedMapOf<Path, String>()
 providers.values.forEach { provider ->
@@ -221,6 +225,17 @@ providers.values.forEach { provider ->
             provider.payload.forEach { entry -> appendLine("  - ${yamlQuote(entry)}") }
         }
 }
+
+fun StringBuilder.appendProvider(name: String, behavior: String, format: String, url: String) {
+    appendLine("  $name:")
+    appendLine("    type: http")
+    appendLine("    behavior: $behavior")
+    appendLine("    format: $format")
+    appendLine("    url: $url")
+    appendLine("    path: ./rule-providers/$name.$format")
+    appendLine("    interval: 21600")
+}
+
 fun renderOverride(): String =
     buildString {
         appendLine("# Сгенерировано из shadowrocket.conf и rules/*.list; не редактировать вручную.")
@@ -239,14 +254,9 @@ fun renderOverride(): String =
         appendLine()
         appendLine("rule-providers:")
         providers.values.forEach { provider ->
-            appendLine("  ${provider.name}:")
-            appendLine("    type: http")
-            appendLine("    behavior: ${provider.behavior}")
-            appendLine("    format: yaml")
-            appendLine("    url: $repositoryBaseUrl/stash/rules/${provider.fileName}")
-            appendLine("    path: ./rule-providers/${provider.name}.yaml")
-            appendLine("    interval: 21600")
+            appendProvider(provider.name, provider.behavior, "yaml", "$repositoryBaseUrl/stash/rules/${provider.fileName}")
         }
+        appendProvider(telegramIpProvider, "ipcidr", "text", "https://core.telegram.org/resources/cidr.txt")
         appendLine()
         appendLine("# Замена исключает перехват трафика прежними правилами подписки.")
         appendLine("rules: #!replace")
@@ -279,9 +289,9 @@ dnsPolicies["+.webpubsub.azure.com"] = publicDnsServers
 // Все наборы имеют одинаковый приоритет сопоставления; Stash выбирает первый совпавший.
 // Национальные суффиксы не превращаем в wildcard: он был бы сильнее явных proxy-наборов.
 stashRules.filter { it.startsWith("RULE-SET,") }.forEach { rule ->
-    val parts = rule.split(',')
-    if (checkNotNull(providers[parts[1]]).behavior == "domain") {
-        dnsPolicies["rule-set:${parts[1]}"] = if (parts[2] == "DIRECT") directDnsServers else publicDnsServers
+    val (_, name, policy) = rule.split(',')
+    if (name != telegramIpProvider && checkNotNull(providers[name]).behavior == "domain") {
+        dnsPolicies["rule-set:$name"] = if (policy == "DIRECT") directDnsServers else publicDnsServers
     }
 }
 
@@ -319,5 +329,5 @@ generatedFiles[outputDirectory.resolve("dns.stoverride")] =
 // Пишем результаты только после проверки всех входных списков и правил.
 Files.createDirectories(outputDirectory.resolve("rules"))
 generatedFiles.forEach { (path, content) -> Files.writeString(path, content) }
-println("Stash: ${providers.size} providers, ${stashRules.size} правил, ${generatedFiles.size} файлов")
+println("Stash: ${providers.size + 1} providers, ${stashRules.size} правил, ${generatedFiles.size} файлов")
 println("Stash: ${providers.values.sumOf { it.payload.size }} записей в domain/ipcidr payload")
