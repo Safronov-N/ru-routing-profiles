@@ -1477,6 +1477,7 @@ fun verifyStash() {
     )) { "Прежний URL дополнения Stash должен отдавать тот же автообновляемый профиль" }
     val remote = readStashOverride(Path.of("stash/routing.stoverride"))
     val baseUrl = "https://raw.githubusercontent.com/Safronov-N/ru-routing-profiles/main/stash/rules"
+    val xDomains = listOf("x.com", "twitter.com", "t.co", "twimg.com")
     val sourceLists = expectedLocalLists.associateBy { name ->
         val slug =
             name
@@ -1526,7 +1527,13 @@ fun verifyStash() {
         val sourceRules = activeLines(Path.of("rules", sourceName)).filterNot {
             it.startsWith("DOMAIN-KEYWORD,") || it.startsWith("DOMAIN-WILDCARD,")
         }
-        check(restoredRules == sourceRules) {
+        val expectedRules =
+            if (sourceName == "PROXY_DOMAIN.list") {
+                (sourceRules + xDomains.map { "DOMAIN-SUFFIX,$it" }).distinct()
+            } else {
+                sourceRules
+            }
+        check(restoredRules == expectedRules) {
             "Stash: при конвертации $sourceName изменились тип, значение или порядок правил"
         }
         decodedProviders[providerName] = restoredRules
@@ -1598,6 +1605,12 @@ fun verifyStash() {
         check(actual.policy == expected) { "Stash $target: ожидался $expected, получен ${actual.policy}" }
         if (target in finalProxyCanaries) {
             check(actual.type == "FINAL") { "Stash $target перехвачен слишком широким правилом" }
+        }
+    }
+    (xDomains + listOf("api.x.com", "pbs.twimg.com", "video.twimg.com")).forEach { target ->
+        val actual = matchedRule(stashRules, target)
+        check(actual.source == "stash:ru-proxy-domain" && actual.policy == "PROXY") {
+            "Stash: $target должен идти через основной набор прокси-доменов"
         }
     }
     val cidrs =

@@ -131,12 +131,19 @@ fun loadProvider(url: String): StashProvider {
     check(payload.distinct().size == payload.size && inlineRules.distinct().size == inlineRules.size) {
         "Повторные правила в $sourcePath"
     }
+    val stashPayload =
+        if (listName == "PROXY_DOMAIN.list") {
+            // Основные домены и медиадомены X должны матчиться независимо от Re-filter.
+            (payload + listOf("+.x.com", "+.twitter.com", "+.t.co", "+.twimg.com")).distinct()
+        } else {
+            payload
+        }
     val slug =
         listName
             .removeSuffix(".list")
             .lowercase(Locale.ROOT)
             .replace('_', '-')
-    return StashProvider("ru-$slug", "$slug.yaml", behavior, payload, inlineRules)
+    return StashProvider("ru-$slug", "$slug.yaml", behavior, stashPayload, inlineRules)
 }
 
 var section = ""
