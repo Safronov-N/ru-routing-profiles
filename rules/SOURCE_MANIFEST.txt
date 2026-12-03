@@ -1,7 +1,7 @@
 # Снимки независимых источников маршрутизации
 source_profile=independent-v1
 domain_rule_minimization=suffix-coverage-v1
-v2fly_commit=b4cfb0ef8b9f60ca07e07f41bb9497f94f216709
+v2fly_commit=ec32dd6051e204b1eee0727b0ddd5bb281f783df
 v2fly_category_ru_updated_at=2026-11-30T09:53:16Z
 v2fly_proxy_categories=youtube,telegram,github,instagram,discord,google-play,openai
 v2fly_proxy_rules=386
@@ -26,8 +26,8 @@ refilter_community_national_kept=14
 refilter_broad_foreign_rules=58258
 refilter_community_rules=690
 refilter_proxy_rules=58272
-ru_geoip_commit=360904642cb991b4b8fa8740cee1320fd2110c72
-ru_geoip_updated_at=2026-11-26T00:19:17Z
-ru_geoip_ranges=25421
+ru_geoip_commit=f056ef9baa0cfd2709f941d1eeabb72a136ca9a3
+ru_geoip_updated_at=2026-12-03T00:26:06Z
+ru_geoip_ranges=25451
 domains_all.lst=81460
 community.lst=714
