@@ -1,5 +1,5 @@
 # Сгенерировано из проверенного источника
-# Source commit: b1733e7c7d6ea0ef49f9ede4325a08f728af4cb7
+# Source commit: 188fad39574a1f2b200f99810cba4b599821fec2
 IP-CIDR,10.0.0.0/8
 IP-CIDR,100.64.0.0/10
 IP-CIDR,101.79.213.0/24
