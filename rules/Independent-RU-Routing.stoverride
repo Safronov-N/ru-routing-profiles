@@ -1,14 +1,21 @@
 # Сгенерировано из shadowrocket.conf и rules/*.list; не редактировать вручную.
 name: 'Independent RU Routing'
-desc: 'Маршрутизация для РФ. Выберите свой VPN-сервер в группе RU-PROXY.'
+desc: 'Stash 5.0+. Укажите имя своего VPS в параметрах переопределения.'
+arguments-version: 1
+arguments:
+  server:
+    type: input
+    title: 'Имя сервера из подписки'
+    description: 'Точное имя узла из proxies. Не указывайте группу, DIRECT или URL.'
+    required: true
 mode: rule
 
 # REJECT исключает пустую группу, которую Stash трактует как DIRECT.
 proxy-groups:
-  - name: RU-PROXY
+  - name: RU-VPS
     type: select
-    include-all: true
     proxies:
+      - '${args.server}'
       - REJECT
 
 rule-providers:
@@ -84,26 +91,26 @@ rules: #!replace
   - 'IP-CIDR6,ff02::fb/128,DIRECT,no-resolve'
   - 'DOMAIN-SUFFIX,local,DIRECT'
   - 'DOMAIN-SUFFIX,home.arpa,DIRECT'
-  - 'DOMAIN-SUFFIX,2ip.ru,RU-PROXY'
-  - 'DOMAIN-SUFFIX,2ip.io,RU-PROXY'
-  - 'DOMAIN-SUFFIX,ipify.org,RU-PROXY'
-  - 'DOMAIN-SUFFIX,ifconfig.me,RU-PROXY'
-  - 'DOMAIN-SUFFIX,ip.sb,RU-PROXY'
-  - 'DOMAIN-SUFFIX,checkip.amazonaws.com,RU-PROXY'
-  - 'DOMAIN-SUFFIX,ipapi.is,RU-PROXY'
-  - 'DOMAIN-SUFFIX,iplocate.io,RU-PROXY'
-  - 'DOMAIN-SUFFIX,showip.net,RU-PROXY'
-  - 'DOMAIN-WILDCARD,chatgpt-async-webps-prod-*-*.webpubsub.azure.com,RU-PROXY'
-  - 'RULE-SET,ru-proxy-domain,RU-PROXY'
+  - 'DOMAIN-SUFFIX,2ip.ru,RU-VPS'
+  - 'DOMAIN-SUFFIX,2ip.io,RU-VPS'
+  - 'DOMAIN-SUFFIX,ipify.org,RU-VPS'
+  - 'DOMAIN-SUFFIX,ifconfig.me,RU-VPS'
+  - 'DOMAIN-SUFFIX,ip.sb,RU-VPS'
+  - 'DOMAIN-SUFFIX,checkip.amazonaws.com,RU-VPS'
+  - 'DOMAIN-SUFFIX,ipapi.is,RU-VPS'
+  - 'DOMAIN-SUFFIX,iplocate.io,RU-VPS'
+  - 'DOMAIN-SUFFIX,showip.net,RU-VPS'
+  - 'DOMAIN-WILDCARD,chatgpt-async-webps-prod-*-*.webpubsub.azure.com,RU-VPS'
+  - 'RULE-SET,ru-proxy-domain,RU-VPS'
   - 'RULE-SET,ru-direct-priority-domain,DIRECT'
-  - 'RULE-SET,ru-proxy-refilter-community,RU-PROXY'
+  - 'RULE-SET,ru-proxy-refilter-community,RU-VPS'
   - 'DOMAIN-SUFFIX,ru,DIRECT'
   - 'DOMAIN-SUFFIX,xn--p1ai,DIRECT'
   - 'DOMAIN-SUFFIX,su,DIRECT'
   - 'DOMAIN-SUFFIX,by,DIRECT'
-  - 'RULE-SET,ru-proxy-refilter-domain,RU-PROXY'
+  - 'RULE-SET,ru-proxy-refilter-domain,RU-VPS'
   - 'RULE-SET,ru-direct-domain,DIRECT'
   - 'RULE-SET,ru-direct-foreign-domain,DIRECT'
-  - 'RULE-SET,telegram-ip,RU-PROXY,no-resolve'
+  - 'RULE-SET,telegram-ip,RU-VPS,no-resolve'
   - 'RULE-SET,ru-direct-ip,DIRECT'
-  - 'MATCH,RU-PROXY'
+  - 'MATCH,RU-VPS'

@@ -1257,41 +1257,32 @@ fun stashYamlSection(lines: List<String>, name: String): List<String> {
     return lines.drop(start + 1).takeWhile { it.startsWith(' ') }
 }
 
-fun readStashOverride(path: Path, singleServer: Boolean = false): StashOverrideCheck {
+fun readStashOverride(path: Path): StashOverrideCheck {
     val lines =
         Files
             .readAllLines(path)
             .filter { it.isNotBlank() && !it.trimStart().startsWith('#') }
     val rootKeys = lines.filterNot { it.startsWith(' ') }.map { it.substringBefore(':') }
-    val parameters = if (singleServer) listOf("arguments-version", "arguments") else emptyList()
-    check(rootKeys == listOf("name", "desc") + parameters + listOf("mode", "proxy-groups", "rule-providers", "rules")) {
+    val expectedKeys =
+        listOf("name", "desc", "arguments-version", "arguments", "mode", "proxy-groups", "rule-providers", "rules")
+    check(rootKeys == expectedKeys && "name: 'Independent RU Routing'" in lines) {
         "Неожиданная структура override $path: $rootKeys"
     }
     check("mode: rule" in lines && "rules: #!replace" in lines) {
         "$path: нужны mode: rule и полная замена правил"
     }
     val group = stashYamlSection(lines, "proxy-groups")
-    if (singleServer) {
-        val args = stashYamlSection(lines, "arguments")
-        check("arguments-version: 1" in lines && args.firstOrNull() == "  server:" &&
-            "    type: input" in args && "    required: true" in args && args.none { it.trim().startsWith("default:") }
-        ) { "$path: имя узла должно задаваться локально без значения по умолчанию" }
-        check(group == listOf(
-            "  - name: RU-VPS",
-            "    type: select",
-            "    proxies:",
-            "      - '\${args.server}'",
-            "      - REJECT"
-        )) { "$path: первым должен быть выбранный узел, вторым REJECT" }
-    } else {
-        check(group == listOf(
-            "  - name: RU-PROXY",
-            "    type: select",
-            "    include-all: true",
-            "    proxies:",
-            "      - REJECT"
-        )) { "$path: группа должна брать серверы подписки и содержать REJECT на случай пустого списка" }
-    }
+    val args = stashYamlSection(lines, "arguments")
+    check("arguments-version: 1" in lines && args.firstOrNull() == "  server:" &&
+        "    type: input" in args && "    required: true" in args && args.none { it.trim().startsWith("default:") }
+    ) { "$path: имя узла должно задаваться локально без значения по умолчанию" }
+    check(group == listOf(
+        "  - name: RU-VPS",
+        "    type: select",
+        "    proxies:",
+        "      - '\${args.server}'",
+        "      - REJECT"
+    )) { "$path: первым должен быть выбранный узел, вторым REJECT" }
     val providers = linkedMapOf<String, StashProviderCheck>()
     var current: StashProviderCheck? = null
     stashYamlSection(lines, "rule-providers").forEach { line ->
@@ -1493,14 +1484,12 @@ fun verifyStashDns(remote: StashOverrideCheck, decodedProviders: Map<String, Lis
 }
 
 fun verifyStash() {
-    check(Files.readAllBytes(Path.of("rules/Independent-RU-Routing.stoverride")).contentEquals(
-        Files.readAllBytes(Path.of("stash/routing.stoverride"))
-    )) { "Прежний URL дополнения Stash должен отдавать тот же автообновляемый профиль" }
-    val remote = readStashOverride(Path.of("stash/routing.stoverride"))
-    val single = readStashOverride(Path.of("stash/routing-single.stoverride"), singleServer = true)
-    check(single.providers == remote.providers &&
-        single.ruleLines == remote.ruleLines.map { it.replace(",RU-PROXY", ",RU-VPS") }
-    ) { "Различаются маршруты или источники Stash для одного и нескольких серверов" }
+    val mainPath = Path.of("stash/routing.stoverride")
+    val mainContent = Files.readAllBytes(mainPath)
+    listOf("rules/Independent-RU-Routing.stoverride", "stash/routing-single.stoverride").forEach { path ->
+        check(Files.readAllBytes(Path.of(path)).contentEquals(mainContent)) { "Stash: $path отличается от $mainPath" }
+    }
+    val remote = readStashOverride(mainPath)
     val directDownloads = activeLines(Path.of("data/stash-direct-downloads.list"))
     val relayHosts = listOf("mask.icloud.com", "mask-h2.icloud.com")
     val baseUrl = "https://raw.githubusercontent.com/Safronov-N/ru-routing-profiles/main/stash/rules"
@@ -1591,19 +1580,19 @@ fun verifyStash() {
         if (parts[0] == "RULE-SET") {
             val sourceName = parts[1].substringAfterLast('/')
             val provider = sourceLists.entries.single { it.value == sourceName }.key
-            val policy = if (parts[2] == "PROXY") "RU-PROXY" else parts[2]
+            val policy = if (parts[2] == "PROXY") "RU-VPS" else parts[2]
             activeLines(Path.of("rules", sourceName)).filter {
                 it.startsWith("DOMAIN-KEYWORD,") || it.startsWith("DOMAIN-WILDCARD,")
             }.forEach { expectedOrder.add("$it,$policy") }
             if (sourceName == "DIRECT_IP.list") {
-                expectedOrder.add("RULE-SET,$telegramIpProvider,RU-PROXY,no-resolve")
+                expectedOrder.add("RULE-SET,$telegramIpProvider,RU-VPS,no-resolve")
             }
             expectedOrder.add("RULE-SET,$provider,$policy")
         } else if (line != "GEOIP,RU,DIRECT") {
             expectedOrder.add(parts.mapIndexed { index, part ->
                 when {
                     index == 0 && part == "FINAL" -> "MATCH"
-                    part == "PROXY" -> "RU-PROXY"
+                    part == "PROXY" -> "RU-VPS"
                     else -> part
                 }
             }.joinToString(","))
@@ -1621,10 +1610,10 @@ fun verifyStash() {
     check(remote.ruleLines == expectedOrder) { "Stash: изменён полный порядок DOMAIN/IP-правил" }
     check(remote.ruleLines.none { it.startsWith("GEOIP,") } &&
         remote.ruleLines.count { it.startsWith("MATCH,") } == 1 &&
-        remote.ruleLines.takeLast(2) == listOf("RULE-SET,ru-direct-ip,DIRECT", "MATCH,RU-PROXY")
-    ) { "Stash: за российским IP-набором должен сразу идти единственный MATCH,RU-PROXY" }
+        remote.ruleLines.takeLast(2) == listOf("RULE-SET,ru-direct-ip,DIRECT", "MATCH,RU-VPS")
+    ) { "Stash: за российским IP-набором должен сразу идти единственный MATCH,RU-VPS" }
     val stashRules = remote.ruleLines.flatMap { line ->
-        val parts = line.split(',').map { if (it == "RU-PROXY") "PROXY" else it }
+        val parts = line.split(',').map { if (it == "RU-VPS") "PROXY" else it }
         when (parts[0]) {
             "RULE-SET" -> {
                 val suffix = parts.getOrNull(3)?.let { ",$it" }.orEmpty()
@@ -1778,7 +1767,7 @@ fun verifyStash() {
         "Stash: неизвестный зарубежный адрес должен попадать в MATCH после IP-фазы"
     }
     verifyStashDns(remote, decodedProviders)
-    println("Stash: ${directDownloads.size} исключений DIRECT, ${telegramRanges.size} сетей Telegram, оба профиля")
+    println("Stash: ${directDownloads.size} исключений DIRECT, ${telegramRanges.size} сетей Telegram, три URL совпадают")
     println("Stash: ${remote.providers.size} автообновляемых providers, $payloadCount локальных записей проверены")
     println("Stash: ${expectations.size} маршрутов, локальные сети, mDNS и порядок DNS/IP проверены")
 }

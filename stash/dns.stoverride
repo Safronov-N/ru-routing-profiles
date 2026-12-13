@@ -1,5 +1,5 @@
 # Сгенерировано scripts/generate-stash.main.kts; не редактировать вручную.
-# Требует одного из профилей маршрутизации Stash. Версии для DNS: iOS 3.6+ / macOS 4.3+.
+# Требует включённого Independent RU Routing.
 name: 'Independent RU DNS'
 desc: 'Прямой DoH, отдельный DNS для явных DIRECT-сервисов. Требует Independent RU Routing.'
 dns:

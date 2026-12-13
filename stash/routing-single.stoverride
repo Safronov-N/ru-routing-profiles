@@ -1,6 +1,6 @@
 # Сгенерировано из shadowrocket.conf и rules/*.list; не редактировать вручную.
-name: 'Independent RU Routing · 1 VPS'
-desc: 'Stash 5.0+. Включите вместо обычного Independent RU Routing.'
+name: 'Independent RU Routing'
+desc: 'Stash 5.0+. Укажите имя своего VPS в параметрах переопределения.'
 arguments-version: 1
 arguments:
   server:

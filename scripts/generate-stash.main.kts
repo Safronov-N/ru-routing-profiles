@@ -25,7 +25,7 @@ fun yamlQuote(value: String): String = "'${value.replace("'", "''")}'"
 
 fun stashPolicy(policy: String): String =
     when (policy) {
-        "PROXY" -> "RU-PROXY"
+        "PROXY" -> "RU-VPS"
         "DIRECT" -> "DIRECT"
         else -> error("Неподдерживаемая политика: $policy")
     }
@@ -210,7 +210,7 @@ activeLines(Path.of("shadowrocket.conf")).forEach { line ->
         }
     }
 }
-check(ruleSectionCount == 1 && stashRules.lastOrNull() == "MATCH,RU-PROXY") {
+check(ruleSectionCount == 1 && stashRules.lastOrNull() == "MATCH,RU-VPS") {
     "Ожидалась одна секция [Rule], завершающаяся FINAL,PROXY"
 }
 check(providers.size == expectedListNames.size) { "Подключены не все ожидаемые списки: ${providers.keys}" }
@@ -231,7 +231,7 @@ val localRules = (privateIpv6Rules + mdnsRules + localDomainRules).filterNot { i
 stashRules.addAll(firstDomainIndex, localRules)
 val directIpIndex = stashRules.indexOf("RULE-SET,ru-direct-ip,DIRECT")
 check(directIpIndex >= 0) { "Не найдено правило для российских IP" }
-stashRules.add(directIpIndex, "RULE-SET,$telegramIpProvider,RU-PROXY,no-resolve")
+stashRules.add(directIpIndex, "RULE-SET,$telegramIpProvider,RU-VPS,no-resolve")
 
 val generatedFiles = linkedMapOf<Path, String>()
 providers.values.forEach { provider ->
@@ -253,34 +253,27 @@ fun StringBuilder.appendProvider(name: String, behavior: String, format: String,
     appendLine("    interval: 21600")
 }
 
-fun renderOverride(singleServer: Boolean = false): String =
+fun renderOverride(): String =
     buildString {
         appendLine("# Сгенерировано из shadowrocket.conf и rules/*.list; не редактировать вручную.")
-        if (singleServer) {
-            appendLine("name: 'Independent RU Routing · 1 VPS'")
-            appendLine("desc: 'Stash 5.0+. Включите вместо обычного Independent RU Routing.'")
-            appendLine("arguments-version: 1")
-            appendLine("arguments:")
-            appendLine("  server:")
-            appendLine("    type: input")
-            appendLine("    title: 'Имя сервера из подписки'")
-            appendLine("    description: 'Точное имя узла из proxies. Не указывайте группу, DIRECT или URL.'")
-            appendLine("    required: true")
-        } else {
-            appendLine("name: 'Independent RU Routing'")
-            appendLine("desc: 'Маршрутизация для РФ. Выберите свой VPN-сервер в группе RU-PROXY.'")
-        }
+        appendLine("name: 'Independent RU Routing'")
+        appendLine("desc: 'Stash 5.0+. Укажите имя своего VPS в параметрах переопределения.'")
+        appendLine("arguments-version: 1")
+        appendLine("arguments:")
+        appendLine("  server:")
+        appendLine("    type: input")
+        appendLine("    title: 'Имя сервера из подписки'")
+        appendLine("    description: 'Точное имя узла из proxies. Не указывайте группу, DIRECT или URL.'")
+        appendLine("    required: true")
         appendLine("mode: rule")
         appendLine()
         appendLine("# REJECT исключает пустую группу, которую Stash трактует как DIRECT.")
         appendLine("proxy-groups:")
         // Отдельное имя не наследует выбранный REJECT из универсальной группы.
-        val group = if (singleServer) "RU-VPS" else "RU-PROXY"
-        appendLine("  - name: $group")
+        appendLine("  - name: RU-VPS")
         appendLine("    type: select")
-        if (!singleServer) appendLine("    include-all: true")
         appendLine("    proxies:")
-        if (singleServer) appendLine("      - '\${args.server}'")
+        appendLine("      - '\${args.server}'")
         appendLine("      - REJECT")
         appendLine()
         appendLine("rule-providers:")
@@ -291,14 +284,12 @@ fun renderOverride(singleServer: Boolean = false): String =
         appendLine()
         appendLine("# Замена исключает перехват трафика прежними правилами подписки.")
         appendLine("rules: #!replace")
-        stashRules.forEach { rule ->
-            appendLine("  - ${yamlQuote(rule.replace(",RU-PROXY", ",$group"))}")
-        }
+        stashRules.forEach { rule -> appendLine("  - ${yamlQuote(rule)}") }
     }
 val stashOverride = renderOverride()
 generatedFiles[outputDirectory.resolve("routing.stoverride")] = stashOverride
-generatedFiles[outputDirectory.resolve("routing-single.stoverride")] = renderOverride(singleServer = true)
-// Сохраняем прежний адрес автообновления уже установленных дополнений Stash.
+// Все ранее опубликованные ссылки обновляют одно и то же переопределение.
+generatedFiles[outputDirectory.resolve("routing-single.stoverride")] = stashOverride
 generatedFiles[Path.of("rules/Independent-RU-Routing.stoverride")] = stashOverride
 
 val publicDnsServers = listOf("https://1.1.1.1/dns-query", "https://8.8.8.8/dns-query")
@@ -332,7 +323,7 @@ stashRules.filter { it.startsWith("RULE-SET,") }.forEach { rule ->
 generatedFiles[outputDirectory.resolve("dns.stoverride")] =
     buildString {
         appendLine("# Сгенерировано scripts/generate-stash.main.kts; не редактировать вручную.")
-        appendLine("# Требует одного из профилей маршрутизации Stash. Версии для DNS: iOS 3.6+ / macOS 4.3+.")
+        appendLine("# Требует включённого Independent RU Routing.")
         appendLine("name: 'Independent RU DNS'")
         appendLine("desc: 'Прямой DoH, отдельный DNS для явных DIRECT-сервисов. Требует Independent RU Routing.'")
         appendLine("dns:")
