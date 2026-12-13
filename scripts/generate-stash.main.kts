@@ -140,13 +140,16 @@ fun loadProvider(url: String): StashProvider {
         "Повторные правила в $sourcePath"
     }
     val stashPayload =
-        if (listName == "PROXY_DOMAIN.list") {
-            // Сохраняем X и точки входа Private Relay через прокси независимо от Re-filter.
-            val extra =
-                listOf("+.x.com", "+.twitter.com", "+.t.co", "+.twimg.com", "mask.icloud.com", "mask-h2.icloud.com")
-            (payload + extra).distinct()
-        } else {
-            payload
+        when (listName) {
+            "PROXY_DOMAIN.list" -> {
+                // Сохраняем X и точки входа Private Relay через прокси независимо от Re-filter.
+                val extra =
+                    listOf("+.x.com", "+.twitter.com", "+.t.co", "+.twimg.com", "mask.icloud.com", "mask-h2.icloud.com")
+                (payload + extra).distinct()
+            }
+            // Сохраняем приоритет PROXY выше национальной зоны и в nameserver-policy.
+            "DIRECT_DOMAIN.list" -> (payload + "+.by").distinct()
+            else -> payload
         }
     val slug =
         listName
@@ -233,6 +236,17 @@ val directIpIndex = stashRules.indexOf("RULE-SET,ru-direct-ip,DIRECT")
 check(directIpIndex >= 0) { "Не найдено правило для российских IP" }
 stashRules.add(directIpIndex, "RULE-SET,$telegramIpProvider,RU-VPS,no-resolve")
 
+// follow-rule выбирает маршрут по адресу резолвера. Один адрес нельзя включать в обе группы.
+val proxyDnsIps = listOf("1.1.1.1", "8.8.8.8")
+val directDnsIps = listOf("77.88.8.8", "8.8.4.4")
+check(proxyDnsIps.intersect(directDnsIps.toSet()).isEmpty()) { "Пересечение адресов DNS для RU-VPS и DIRECT" }
+// Только встроенный MTProto. Для DoH ограничиваем прямой выход двумя адресами и TCP/443.
+val serviceRules =
+    listOf("PROTOCOL,MTPROTO,RU-VPS") +
+        proxyDnsIps.map { "IP-CIDR,$it/32,RU-VPS,no-resolve" } +
+        directDnsIps.map { "AND,((IP-CIDR,$it/32,no-resolve),(DST-PORT,443),(NETWORK,TCP)),DIRECT" }
+stashRules.addAll(0, serviceRules)
+
 val generatedFiles = linkedMapOf<Path, String>()
 providers.values.forEach { provider ->
     generatedFiles[outputDirectory.resolve("rules").resolve(provider.fileName)] =
@@ -310,8 +324,8 @@ generatedFiles[outputDirectory.resolve("routing.stoverride")] = stashOverride
 generatedFiles[outputDirectory.resolve("routing-single.stoverride")] = stashOverride
 generatedFiles[Path.of("rules/Independent-RU-Routing.stoverride")] = stashOverride
 
-val publicDnsServers = listOf("https://1.1.1.1/dns-query", "https://8.8.8.8/dns-query")
-val directDnsServers = listOf("https://common.dot.dns.yandex.net/dns-query", "https://8.8.8.8/dns-query")
+val publicDnsServers = proxyDnsIps.map { "https://$it/dns-query" }
+val directDnsServers = directDnsIps.map { "https://$it/dns-query" }
 val dnsPolicies = linkedMapOf<String, List<String>>()
 // Явные исключения перед первым набором правил сохраняют приоритет и в DNS.
 stashRules
@@ -343,15 +357,17 @@ generatedFiles[outputDirectory.resolve("dns.stoverride")] =
         appendLine("# Сгенерировано scripts/generate-stash.main.kts; не редактировать вручную.")
         appendLine("# Требует включённого Independent RU Routing.")
         appendLine("name: 'Independent RU DNS'")
-        appendLine("desc: 'Прямой DoH, отдельный DNS для явных DIRECT-сервисов. Требует Independent RU Routing.'")
+        appendLine("desc: 'DoH через VPS, напрямую для DIRECT. Сначала обновите Independent RU Routing.'")
         appendLine("dns:")
-        appendLine("  # DNS не зависит от VPN-сервера и не перенаправляется правилами трафика.")
-        appendLine("  follow-rule: false")
+        appendLine("  # Ранние правила Independent RU Routing задают маршрут каждого DoH по IP.")
+        appendLine("  follow-rule: true")
         appendLine("  skip-cert-verify: false")
-        appendLine("  # IP-адреса позволяют разрешить имя DoH Яндекса без системного bootstrap DNS.")
-        appendLine("  default-nameserver: #!replace")
-        publicDnsServers.forEach { appendLine("    - ${yamlQuote(it)}") }
-        appendLine("  # Параллельные запросы двум независимым сервисам; используется первый успешный ответ.")
+        appendLine("  # Начальное разрешение имён и поиск адреса VPS не зависят от подключения к нему.")
+        listOf("default-nameserver", "proxy-server-nameserver").forEach { key ->
+            appendLine("  $key: #!replace")
+            directDnsServers.forEach { appendLine("    - ${yamlQuote(it)}") }
+        }
+        appendLine("  # Оба сервера по умолчанию идут через RU-VPS без прямого fallback.")
         appendLine("  nameserver: #!replace")
         publicDnsServers.forEach { appendLine("    - ${yamlQuote(it)}") }
         appendLine("  # Не наследуем дополнительный fallback и его географическую фильтрацию.")

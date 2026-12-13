@@ -96,6 +96,11 @@ rule-providers:
 
 # Замена исключает перехват трафика прежними правилами подписки.
 rules: #!replace
+  - 'PROTOCOL,MTPROTO,RU-VPS'
+  - 'IP-CIDR,1.1.1.1/32,RU-VPS,no-resolve'
+  - 'IP-CIDR,8.8.8.8/32,RU-VPS,no-resolve'
+  - 'AND,((IP-CIDR,77.88.8.8/32,no-resolve),(DST-PORT,443),(NETWORK,TCP)),DIRECT'
+  - 'AND,((IP-CIDR,8.8.4.4/32,no-resolve),(DST-PORT,443),(NETWORK,TCP)),DIRECT'
   - 'IP-CIDR,10.0.0.0/8,DIRECT,no-resolve'
   - 'IP-CIDR,100.64.0.0/10,DIRECT,no-resolve'
   - 'IP-CIDR,127.0.0.0/8,DIRECT,no-resolve'

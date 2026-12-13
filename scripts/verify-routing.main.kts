@@ -1359,13 +1359,14 @@ fun verifyStashDns(remote: StashOverrideCheck, decodedProviders: Map<String, Lis
         "follow-rule",
         "skip-cert-verify",
         "default-nameserver",
+        "proxy-server-nameserver",
         "nameserver",
         "fallback",
         "fake-ip-filter",
         "nameserver-policy"
     )) { "$path: неожиданные DNS-поля; private DNS, Fake IP и IPv6 нельзя затирать" }
-    check("follow-rule: false" in dns && "skip-cert-verify: false" in dns) {
-        "$path: DNS должен работать напрямую с проверкой TLS-сертификатов"
+    check("follow-rule: true" in dns && "skip-cert-verify: false" in dns) {
+        "$path: DoH должен следовать маршрутам с проверкой TLS-сертификатов"
     }
     fun resolverList(name: String): List<String> {
         check("$name: #!replace" in dns) { "$path: список $name должен заменять DNS подписки" }
@@ -1375,9 +1376,10 @@ fun verifyStashDns(remote: StashOverrideCheck, decodedProviders: Map<String, Lis
         }
     }
     val global = listOf("https://1.1.1.1/dns-query", "https://8.8.8.8/dns-query")
-    val direct = listOf("https://common.dot.dns.yandex.net/dns-query", "https://8.8.8.8/dns-query")
-    check(resolverList("default-nameserver") == global && resolverList("nameserver") == global) {
-        "$path: нужны два независимых DoH без system/UDP в публичном DNS и bootstrap"
+    val direct = listOf("https://77.88.8.8/dns-query", "https://8.8.4.4/dns-query")
+    check(resolverList("nameserver") == global) { "$path: публичный DoH должен идти только через RU-VPS" }
+    listOf("default-nameserver", "proxy-server-nameserver").forEach { key ->
+        check(resolverList(key) == direct) { "$path: $key должен работать до подключения к VPS по IP без system/UDP" }
     }
     check("fallback: #!replace" in dns && stashYamlSection(dns, "fallback") == listOf("  []")) {
         "$path: унаследованный fallback должен быть отключён, а не дополнен"
@@ -1465,6 +1467,9 @@ fun verifyStashDns(remote: StashOverrideCheck, decodedProviders: Map<String, Lis
         "2ip.ru" to global,
         "api.2ip.ru" to global,
         "youtube.ru" to global,
+        "youtube.by" to global,
+        "telegram.org" to global,
+        "4pda.ru" to global,
         "github.com" to global,
         "copilot.microsoft.com" to global,
         "gql.twitch.tv" to global,
@@ -1473,6 +1478,9 @@ fun verifyStashDns(remote: StashOverrideCheck, decodedProviders: Map<String, Lis
         "example.webpubsub.azure.com" to global,
         "example.azure.com" to direct,
         "gosuslugi.ru" to direct,
+        "routing-check.by" to direct,
+        "routing-check.su" to direct,
+        "routing-check.xn--p1ai" to direct,
         "lkfl2.nalog.ru" to direct,
         priorityOpenaiLookalike to direct,
         "api.ozon.ru" to direct,
@@ -1493,7 +1501,7 @@ fun verifyStashDns(remote: StashOverrideCheck, decodedProviders: Map<String, Lis
     checks.forEach { (domain, expected) ->
         check(resolversFor(domain) == expected) { "$path: неверный набор DNS для $domain" }
     }
-    println("Stash DNS: ${checks.size} офлайн-сценария, приоритеты, DoH и границы изменений проверены")
+    println("Stash DNS: проверено ${checks.size} сценариев, приоритеты, раздельный DoH и начальное разрешение имён")
 }
 
 fun verifyStash() {
@@ -1575,6 +1583,7 @@ fun verifyStash() {
             "PROXY_DOMAIN.list" ->
                 (sourceRules + xDomains.map { "DOMAIN-SUFFIX,$it" } + relayHosts.map { "DOMAIN,$it" }).distinct()
             "DIRECT_PRIORITY_DOMAIN.list" -> sourceRules + directDownloads
+            "DIRECT_DOMAIN.list" -> (sourceRules + "DOMAIN-SUFFIX,by").distinct()
             else -> sourceRules
         }
         check(restoredRules == expectedRules) {
@@ -1587,7 +1596,14 @@ fun verifyStash() {
     val privateIpv6Rules = privateIpv6Ranges.map { "IP-CIDR6,$it,DIRECT,no-resolve" }
     val sourceConfig = activeLines(Path.of("shadowrocket.conf"))
     val sourceRuleLines = sourceConfig.drop(sourceConfig.indexOf("[Rule]") + 1)
-    val expectedOrder = mutableListOf<String>()
+    val expectedOrder =
+        mutableListOf(
+            "PROTOCOL,MTPROTO,RU-VPS",
+            "IP-CIDR,1.1.1.1/32,RU-VPS,no-resolve",
+            "IP-CIDR,8.8.8.8/32,RU-VPS,no-resolve",
+            "AND,((IP-CIDR,77.88.8.8/32,no-resolve),(DST-PORT,443),(NETWORK,TCP)),DIRECT",
+            "AND,((IP-CIDR,8.8.4.4/32,no-resolve),(DST-PORT,443),(NETWORK,TCP)),DIRECT"
+        )
     sourceRuleLines.forEach { line ->
         val parts = line.split(',')
         if (parts[0] == "RULE-SET") {
@@ -1620,7 +1636,7 @@ fun verifyStash() {
         "DOMAIN-SUFFIX,home.arpa,DIRECT"
     )
     expectedOrder.addAll(firstDomain, localRules.filterNot { it in expectedOrder })
-    check(remote.ruleLines == expectedOrder) { "Stash: изменён полный порядок DOMAIN/IP-правил" }
+    check(remote.ruleLines == expectedOrder) { "Stash: изменён порядок правил MTProto, DoH, доменов или IP" }
     check(remote.ruleLines.none { it.startsWith("GEOIP,") } &&
         remote.ruleLines.count { it.startsWith("MATCH,") } == 1 &&
         remote.ruleLines.takeLast(2) == listOf("RULE-SET,ru-direct-ip,DIRECT", "MATCH,RU-VPS")
@@ -1628,6 +1644,9 @@ fun verifyStash() {
     val stashRules = remote.ruleLines.flatMap { line ->
         val parts = line.split(',').map { if (it == "RU-VPS") "PROXY" else it }
         when (parts[0]) {
+            // Полный синтаксис этих правил уже проверен при сравнении с expectedOrder.
+            "PROTOCOL" -> listOf(Rule("PROTOCOL", parts[1], parts[2], "stash:rules"))
+            "AND" -> listOf(Rule("AND", parts[2].substringBefore('/'), parts.last(), "stash:rules", true))
             "RULE-SET" -> {
                 val suffix = parts.getOrNull(3)?.let { ",$it" }.orEmpty()
                 checkNotNull(decodedProviders[parts[1]]).map { rule ->
@@ -1699,11 +1718,20 @@ fun verifyStash() {
                 val parts = rule.value.split('/')
                 rule.value to HappCidr(InetAddress.getByName(parts[0]).address, parts[1].toInt())
             }
-    fun routeWithDns(target: String, dnsAnswer: String = "1.1.1.1"): Pair<Rule, Int> {
+    fun routeWithDns(
+        target: String,
+        dnsAnswer: String = "1.1.1.1",
+        protocol: String = "TCP",
+        port: Int = 443
+    ): Pair<Rule, Int> {
         val isLiteral = ipv4Value(target) != null || ':' in target
         var address = if (isLiteral) InetAddress.getByName(target).address else null
         var lookups = 0
         stashRules.forEachIndexed { index, rule ->
+            if (rule.type == "PROTOCOL" && rule.value == protocol) return rule to lookups
+            if (rule.type == "AND" && target == rule.value && protocol == "TCP" && port == 443) {
+                return rule to lookups
+            }
             if (!isLiteral && rule.type.startsWith("DOMAIN") && matchesDomain(rule, target)) {
                 return rule to lookups
             }
@@ -1723,6 +1751,27 @@ fun verifyStash() {
         }
         error("Stash: для $target не найден маршрут")
     }
+    listOf("149.154.167.51", "2001:b28:f23d::1", "213.24.64.175", "8.8.4.4", "10.1.2.3").forEach { address ->
+        val (rule, lookups) = routeWithDns(address, protocol = "MTPROTO")
+        check(rule.type == "PROTOCOL" && rule.policy == "PROXY" && lookups == 0) {
+            "Stash: MTProto должен идти через RU-VPS независимо от списков IP и адреса $address"
+        }
+    }
+    listOf("1.1.1.1", "8.8.8.8", "77.88.8.8", "8.8.4.4").forEach { address ->
+        val (rule, lookups) = routeWithDns(address)
+        val proxy = address == "1.1.1.1" || address == "8.8.8.8"
+        val policy = if (proxy) "PROXY" else "DIRECT"
+        val type = if (proxy) "IP-CIDR" else "AND"
+        check(rule.type == type && rule.policy == policy && rule.noResolve && lookups == 0) {
+            "Stash: DoH $address должен выбрать $policy до любых DNS-запросов и сетевых списков"
+        }
+    }
+    check(routeWithDns("8.8.4.4", port = 53).first.policy == "PROXY" &&
+        routeWithDns("8.8.4.4", protocol = "UDP").first.policy == "PROXY" &&
+        routeWithDns("8.8.4.5").first.policy == "PROXY" &&
+        routeWithDns("unlisted-routing-check.example", "8.8.4.4").first.type == "FINAL"
+    ) { "Stash: исключение DoH вышло за границы прямого подключения к TCP/443 по IP" }
+    println("Stash: приоритет MTProto и маршруты четырёх DoH без рекурсивных запросов проверены")
     listOf("::1", "fd12:3456::1", "fe80::1", "224.0.0.251", "ff02::fb").forEach { address ->
         val (rule, lookups) = routeWithDns(address)
         check(rule.policy == "DIRECT" && rule.noResolve && lookups == 0) {

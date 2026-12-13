@@ -1,16 +1,19 @@
 # Сгенерировано scripts/generate-stash.main.kts; не редактировать вручную.
 # Требует включённого Independent RU Routing.
 name: 'Independent RU DNS'
-desc: 'Прямой DoH, отдельный DNS для явных DIRECT-сервисов. Требует Independent RU Routing.'
+desc: 'DoH через VPS, напрямую для DIRECT. Сначала обновите Independent RU Routing.'
 dns:
-  # DNS не зависит от VPN-сервера и не перенаправляется правилами трафика.
-  follow-rule: false
+  # Ранние правила Independent RU Routing задают маршрут каждого DoH по IP.
+  follow-rule: true
   skip-cert-verify: false
-  # IP-адреса позволяют разрешить имя DoH Яндекса без системного bootstrap DNS.
+  # Начальное разрешение имён и поиск адреса VPS не зависят от подключения к нему.
   default-nameserver: #!replace
-    - 'https://1.1.1.1/dns-query'
-    - 'https://8.8.8.8/dns-query'
-  # Параллельные запросы двум независимым сервисам; используется первый успешный ответ.
+    - 'https://77.88.8.8/dns-query'
+    - 'https://8.8.4.4/dns-query'
+  proxy-server-nameserver: #!replace
+    - 'https://77.88.8.8/dns-query'
+    - 'https://8.8.4.4/dns-query'
+  # Оба сервера по умолчанию идут через RU-VPS без прямого fallback.
   nameserver: #!replace
     - 'https://1.1.1.1/dns-query'
     - 'https://8.8.8.8/dns-query'
@@ -59,8 +62,8 @@ dns:
       - 'https://1.1.1.1/dns-query'
       - 'https://8.8.8.8/dns-query'
     'rule-set:ru-direct-priority-domain': #!replace
-      - 'https://common.dot.dns.yandex.net/dns-query'
-      - 'https://8.8.8.8/dns-query'
+      - 'https://77.88.8.8/dns-query'
+      - 'https://8.8.4.4/dns-query'
     'rule-set:ru-proxy-refilter-community': #!replace
       - 'https://1.1.1.1/dns-query'
       - 'https://8.8.8.8/dns-query'
@@ -68,8 +71,8 @@ dns:
       - 'https://1.1.1.1/dns-query'
       - 'https://8.8.8.8/dns-query'
     'rule-set:ru-direct-domain': #!replace
-      - 'https://common.dot.dns.yandex.net/dns-query'
-      - 'https://8.8.8.8/dns-query'
+      - 'https://77.88.8.8/dns-query'
+      - 'https://8.8.4.4/dns-query'
     'rule-set:ru-direct-foreign-domain': #!replace
-      - 'https://common.dot.dns.yandex.net/dns-query'
-      - 'https://8.8.8.8/dns-query'
+      - 'https://77.88.8.8/dns-query'
+      - 'https://8.8.4.4/dns-query'
