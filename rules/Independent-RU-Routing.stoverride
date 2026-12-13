@@ -1,22 +1,40 @@
 # Сгенерировано из shadowrocket.conf и rules/*.list; не редактировать вручную.
 name: 'Independent RU Routing'
-desc: 'Stash 5.0+. Укажите имя своего VPS в параметрах переопределения.'
-arguments-version: 1
-arguments:
-  server:
-    type: input
-    title: 'Имя сервера из подписки'
-    description: 'Точное имя узла из proxies. Не указывайте группу, DIRECT или URL.'
-    required: true
+desc: 'Stash 5.1+. Единственный сервер из подписки выбирается автоматически.'
 mode: rule
 
 # REJECT исключает пустую группу, которую Stash трактует как DIRECT.
 proxy-groups:
   - name: RU-VPS
     type: select
+    include-all-proxies: true
     proxies:
-      - '${args.server}'
       - REJECT
+
+script-providers:
+  ru-select-vps:
+    payload: |
+      try {
+        const group = 'RU-VPS'
+        const { groups, decisions } = await $stash.selectGroupDetails()
+        const members = groups[group]
+        if (Array.isArray(members) && members.length === 2 && members.includes('REJECT')) {
+          const node = members.find(name => name !== 'REJECT')
+          if (typeof node === 'string' && node.trim() && !(node in groups) &&
+              !/^(DIRECT|REJECT.*|PASS|COMPATIBLE|GLOBAL)$/i.test(node.trim()) &&
+              decisions[group] !== node) {
+            await $stash.setSelectGroupPolicy(group, node)
+          }
+        }
+      } finally {
+        $done()
+      }
+event:
+  script:
+    - name: ru-select-vps
+      event: engine-started
+    - name: ru-select-vps
+      event: profile-reloaded
 
 rule-providers:
   ru-proxy-domain:

@@ -1264,7 +1264,7 @@ fun readStashOverride(path: Path): StashOverrideCheck {
             .filter { it.isNotBlank() && !it.trimStart().startsWith('#') }
     val rootKeys = lines.filterNot { it.startsWith(' ') }.map { it.substringBefore(':') }
     val expectedKeys =
-        listOf("name", "desc", "arguments-version", "arguments", "mode", "proxy-groups", "rule-providers", "rules")
+        listOf("name", "desc", "mode", "proxy-groups", "script-providers", "event", "rule-providers", "rules")
     check(rootKeys == expectedKeys && "name: 'Independent RU Routing'" in lines) {
         "Неожиданная структура override $path: $rootKeys"
     }
@@ -1272,17 +1272,30 @@ fun readStashOverride(path: Path): StashOverrideCheck {
         "$path: нужны mode: rule и полная замена правил"
     }
     val group = stashYamlSection(lines, "proxy-groups")
-    val args = stashYamlSection(lines, "arguments")
-    check("arguments-version: 1" in lines && args.firstOrNull() == "  server:" &&
-        "    type: input" in args && "    required: true" in args && args.none { it.trim().startsWith("default:") }
-    ) { "$path: имя узла должно задаваться локально без значения по умолчанию" }
     check(group == listOf(
         "  - name: RU-VPS",
         "    type: select",
+        "    include-all-proxies: true",
         "    proxies:",
-        "      - '\${args.server}'",
         "      - REJECT"
-    )) { "$path: первым должен быть выбранный узел, вторым REJECT" }
+    )) { "$path: нужны узлы подписки и REJECT на случай пустого списка" }
+    check(stashYamlSection(lines, "event") == listOf(
+        "  script:",
+        "    - name: ru-select-vps",
+        "      event: engine-started",
+        "    - name: ru-select-vps",
+        "      event: profile-reloaded"
+    )) { "$path: автовыбор нужен при запуске и обновлении профиля" }
+    val scripts = stashYamlSection(lines, "script-providers")
+    check(scripts.take(2) == listOf("  ru-select-vps:", "    payload: |") &&
+        scripts.drop(2).all { it.startsWith("      ") }
+    ) { "$path: сценарий выбора VPS должен быть встроенным, без внешнего URL" }
+    val script = scripts.drop(2).joinToString("\n") { it.trim() }
+    check("const group = 'RU-VPS'" in script && "members.length === 2" in script &&
+        "members.includes('REJECT')" in script && "decisions[group] !== node" in script &&
+        "await \$stash.selectGroupDetails()" in script && "await \$stash.setSelectGroupPolicy(group, node)" in script &&
+        "\$done()" in script && "\$http" !in script && "setOutboundMode" !in script
+    ) { "$path: нарушен сценарий локального выбора единственного VPS" }
     val providers = linkedMapOf<String, StashProviderCheck>()
     var current: StashProviderCheck? = null
     stashYamlSection(lines, "rule-providers").forEach { line ->
