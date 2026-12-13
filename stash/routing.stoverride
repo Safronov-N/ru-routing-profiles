@@ -3,8 +3,7 @@ name: 'Independent RU Routing'
 desc: 'Маршрутизация для РФ. Выберите свой VPN-сервер в группе RU-PROXY.'
 mode: rule
 
-# Группа использует серверы и провайдеров действующей подписки.
-# Выберите рабочий сервер. REJECT предотвращает переход на DIRECT при пустой подписке.
+# REJECT исключает пустую группу, которую Stash трактует как DIRECT.
 proxy-groups:
   - name: RU-PROXY
     type: select
@@ -107,5 +106,4 @@ rules: #!replace
   - 'RULE-SET,ru-direct-foreign-domain,DIRECT'
   - 'RULE-SET,telegram-ip,RU-PROXY,no-resolve'
   - 'RULE-SET,ru-direct-ip,DIRECT'
-  - 'GEOIP,RU,DIRECT'
   - 'MATCH,RU-PROXY'

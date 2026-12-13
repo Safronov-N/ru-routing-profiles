@@ -2,6 +2,7 @@
 
 import java.io.ByteArrayOutputStream
 import java.io.IOException
+import java.math.BigInteger
 import java.net.IDN
 import java.net.Inet6Address
 import java.net.InetAddress
@@ -14,6 +15,10 @@ import java.nio.file.Path
 import java.security.MessageDigest
 import java.time.Duration
 import java.time.Instant
+import java.time.LocalDateTime
+import java.time.ZoneOffset
+import java.time.format.DateTimeFormatter
+import java.time.format.ResolverStyle
 import java.util.Base64
 import java.util.Locale
 
@@ -381,7 +386,7 @@ fun reportSourceFreshness(name: String, updatedAt: Instant, maxAge: Duration) {
         return
     }
     if (age > maxAge) {
-        val message = "Источник $name не менялся ${age.toDays()} дн. (последний коммит $updatedAt)"
+        val message = "Источник $name не менялся ${age.toDays()} дн. (дата обновления $updatedAt)"
         println("::warning::$message")
     }
 }
@@ -682,6 +687,54 @@ fun cidrRule(cidr: String, category: String): String {
     }
 }
 
+data class IpRange(val start: BigInteger, val endExclusive: BigInteger)
+
+fun ipRange(cidr: String): IpRange {
+    val bytes = InetAddress.getByName(cidr.substringBefore('/')).address
+    val hostBits = bytes.size * 8 - cidr.substringAfter('/').toInt()
+    val start = BigInteger(1, bytes).shiftRight(hostBits).shiftLeft(hostBits)
+    return IpRange(start, start + BigInteger.ONE.shiftLeft(hostBits))
+}
+
+fun addressCount(ranges: List<IpRange>): BigInteger {
+    var end = BigInteger.ZERO
+    var count = BigInteger.ZERO
+    for (range in ranges.sortedBy { it.start }) {
+        if (range.endExclusive <= end) continue
+        count += range.endExclusive - maxOf(range.start, end)
+        end = range.endExclusive
+    }
+    return count
+}
+
+fun validateRuCoverage(previousRules: Set<String>, current: List<String>, privateRanges: List<String>) {
+    val previous = previousRules.map { rule ->
+        val cidr = rule.substringAfter(',')
+        check(cidrRule(cidr, "DIRECT_IP.list") == rule) { "Неизвестное правило DIRECT_IP.list: $rule" }
+        cidr
+    }
+    for (family in listOf("IPv4", "IPv6")) {
+        fun ranges(cidrs: List<String>): List<IpRange> =
+            cidrs.filter { (':' in it) == (family == "IPv6") }.map(::ipRange)
+
+        // Вычитаем локальные сети даже при частичном пересечении с публичным списком.
+        val local = ranges(privateRanges)
+        val localSize = addressCount(local)
+        val old = ranges(previous) + local
+        val next = ranges(current) + local
+        val before = addressCount(old) - localSize
+        val after = addressCount(next) - localSize
+        val union = addressCount(old + next) - localSize
+        val added = union - before
+        val removed = union - after
+        val limit = before / BigInteger.TEN
+        println("RU GeoIP $family: $before → $after адресов, добавлено $added, удалено $removed")
+        check(before.signum() > 0 && added <= limit && removed <= limit) {
+            "RU GeoIP $family: нет базы сравнения или изменение охвата превысило 10% предыдущего выпуска"
+        }
+    }
+}
+
 fun normalizedLines(text: String): List<String> =
     text
         .lineSequence()
@@ -843,9 +896,15 @@ val ruGeoipUrl =
 
 val v2flyDirectUpdatedAt = latestFileChangeDate("v2fly/domain-list-community", "data/category-ru", v2flyCommit)
 val reFilterUpdatedAt = latestFileChangeDate("1andrevich/Re-filter-lists", "domains_all.lst", reFilterCommit)
+val reFilterBaseUpdatedAt = latestFileChangeDate("1andrevich/Re-filter-lists", "sum/input/domains.lst", reFilterCommit)
+val reFilterOoniUpdatedAt = latestFileChangeDate("1andrevich/Re-filter-lists", "ooni_domains.lst", reFilterCommit)
+val reFilterCommunityUpdatedAt = latestFileChangeDate("1andrevich/Re-filter-lists", "community.lst", reFilterCommit)
 val ruGeoipUpdatedAt = latestFileChangeDate("Loyalsoldier/geoip", "text/ru.txt", ruGeoipCommit)
 reportSourceFreshness("v2fly category-ru", v2flyDirectUpdatedAt, Duration.ofDays(45))
 reportSourceFreshness("Re-filter domains_all.lst", reFilterUpdatedAt, Duration.ofDays(14))
+reportSourceFreshness("Re-filter sum/input/domains.lst", reFilterBaseUpdatedAt, Duration.ofDays(90))
+reportSourceFreshness("Re-filter ooni_domains.lst", reFilterOoniUpdatedAt, Duration.ofDays(14))
+reportSourceFreshness("Re-filter community.lst", reFilterCommunityUpdatedAt, Duration.ofDays(14))
 reportSourceFreshness("RU GeoIP", ruGeoipUpdatedAt, Duration.ofDays(14))
 
 val proxyCategories = listOf("youtube", "telegram", "github", "instagram", "discord", "google-play", "openai")
@@ -957,7 +1016,27 @@ val reFilterDomains = reFilterSources.values.flatten().distinct()
 check(reFilterDomains.size >= 50_000) {
     "Re-filter содержит только ${reFilterDomains.size} уникальных доменов"
 }
-val publicSuffixes = loadIcannPublicSuffixes(Path.of("data/public_suffix_list.dat"))
+val suffixPath = Path.of("data/public_suffix_list.dat")
+val suffixCandidate = Path.of("build/public_suffix_list.dat")
+val previousSuffixes = loadIcannPublicSuffixes(suffixPath)
+val publicSuffixes = if (Files.isRegularFile(suffixCandidate)) {
+    val candidate = loadIcannPublicSuffixes(suffixCandidate)
+    check(candidate.version >= previousSuffixes.version &&
+        (candidate.version != previousSuffixes.version || candidate.sourceSha256 == previousSuffixes.sourceSha256)
+    ) { "PSL: получена более старая версия или изменено содержимое текущей версии" }
+    val retained = previousSuffixes.exactRules.intersect(candidate.exactRules).size
+    check(retained * 100 >= 98 * maxOf(previousSuffixes.exactRules.size, candidate.exactRules.size)) {
+        "PSL: резко изменился состав административных зон ICANN"
+    }
+    generatedBinaryFiles[suffixPath] = Files.readAllBytes(suffixCandidate)
+    candidate
+} else {
+    previousSuffixes
+}
+val suffixVersionFormat =
+    DateTimeFormatter.ofPattern("uuuu-MM-dd_HH-mm-ss'_UTC'").withResolverStyle(ResolverStyle.STRICT)
+val suffixUpdatedAt = LocalDateTime.parse(publicSuffixes.version, suffixVersionFormat).toInstant(ZoneOffset.UTC)
+reportSourceFreshness("Public Suffix List", suffixUpdatedAt, Duration.ofDays(90))
 val excludedPublicSuffixes = reFilterDomains.filter(publicSuffixes::contains).sorted()
 val nationalSuffixes = listOf("ru", "xn--p1ai", "su", "by")
 fun isNationalDomain(domain: String): Boolean = nationalSuffixes.any { domain.endsWith(".$it") }
@@ -1011,6 +1090,12 @@ val privateRanges =
         "fc00::/7",
         "fe80::/10"
     )
+if (samePolicyVersion) {
+    val previous = checkNotNull(existingRules(rulesDirectory.resolve("DIRECT_IP.list"))) {
+        "Нет DIRECT_IP.list предыдущего выпуска для сравнения охвата RU GeoIP"
+    }
+    validateRuCoverage(previous, russianRanges, privateRanges)
+}
 val directIpRules =
     (privateRanges + russianRanges)
         .map { range -> cidrRule(range, "DIRECT_IP") }
@@ -1231,6 +1316,9 @@ generatedFiles[manifestPath] =
         appendLine("v2fly_epicgames_regex_skipped=$knownEpicRegexSkipped")
         appendLine("refilter_commit=$reFilterCommit")
         appendLine("refilter_domains_updated_at=$reFilterUpdatedAt")
+        appendLine("refilter_base_updated_at=$reFilterBaseUpdatedAt")
+        appendLine("refilter_ooni_updated_at=$reFilterOoniUpdatedAt")
+        appendLine("refilter_community_updated_at=$reFilterCommunityUpdatedAt")
         appendLine("public_suffix_version=${publicSuffixes.version}")
         appendLine("public_suffix_sha256=${publicSuffixes.sourceSha256}")
         appendLine("refilter_public_suffix_excluded=${excludedPublicSuffixes.size}")

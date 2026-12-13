@@ -90,6 +90,10 @@ val telegramIpProvider = "telegram-ip"
 val outputDirectory = Path.of("stash")
 val providers = linkedMapOf<String, StashProvider>()
 val stashRules = mutableListOf<String>()
+val directDownloads = activeLines(Path.of("data/stash-direct-downloads.list"))
+check(directDownloads.isNotEmpty() && directDownloads.all {
+    it.substringBefore(',') in setOf("DOMAIN", "DOMAIN-SUFFIX") && '.' in it
+}) { "Для прямых загрузок нужны конкретные домены сервисов" }
 
 fun loadProvider(url: String): StashProvider {
     val uri = URI.create(url)
@@ -98,8 +102,12 @@ fun loadProvider(url: String): StashProvider {
         "Неизвестный источник RULE-SET: $url"
     }
     val sourcePath = Path.of("rules", listName)
-    val sourceRules = activeLines(sourcePath)
+    val sourceRules = activeLines(sourcePath).toMutableList()
     check(sourceRules.isNotEmpty()) { "Пустой список $sourcePath" }
+    if (listName == "DIRECT_PRIORITY_DOMAIN.list") {
+        // Переиспользуем приоритет и DNS существующего набора без дополнительного запроса.
+        sourceRules.addAll(directDownloads)
+    }
     val payload = mutableListOf<String>()
     val inlineRules = mutableListOf<String>()
     val behavior = if (listName == "DIRECT_IP.list") "ipcidr" else "domain"
@@ -133,8 +141,10 @@ fun loadProvider(url: String): StashProvider {
     }
     val stashPayload =
         if (listName == "PROXY_DOMAIN.list") {
-            // Основные домены и медиадомены X должны матчиться независимо от Re-filter.
-            (payload + listOf("+.x.com", "+.twitter.com", "+.t.co", "+.twimg.com")).distinct()
+            // Сохраняем X и точки входа Private Relay через прокси независимо от Re-filter.
+            val extra =
+                listOf("+.x.com", "+.twitter.com", "+.t.co", "+.twimg.com", "mask.icloud.com", "mask-h2.icloud.com")
+            (payload + extra).distinct()
         } else {
             payload
         }
@@ -190,7 +200,7 @@ activeLines(Path.of("shadowrocket.conf")).forEach { line ->
                 check(parts.size == 3 && parts[1] == "RU" && parts[2] == "DIRECT") {
                     "Неизвестное GEOIP-правило: $line"
                 }
-                stashRules.add(line)
+                // В Stash используем один проверяемый список RU. Базу Shadowrocket оставляем в его профиле.
             }
             "FINAL" -> {
                 check(parts.size == 2) { "Некорректный FINAL: $line" }
@@ -243,20 +253,34 @@ fun StringBuilder.appendProvider(name: String, behavior: String, format: String,
     appendLine("    interval: 21600")
 }
 
-fun renderOverride(): String =
+fun renderOverride(singleServer: Boolean = false): String =
     buildString {
         appendLine("# Сгенерировано из shadowrocket.conf и rules/*.list; не редактировать вручную.")
-        appendLine("name: 'Independent RU Routing'")
-        appendLine("desc: 'Маршрутизация для РФ. Выберите свой VPN-сервер в группе RU-PROXY.'")
+        if (singleServer) {
+            appendLine("name: 'Independent RU Routing · 1 VPS'")
+            appendLine("desc: 'Stash 5.0+. Включите вместо обычного Independent RU Routing.'")
+            appendLine("arguments-version: 1")
+            appendLine("arguments:")
+            appendLine("  server:")
+            appendLine("    type: input")
+            appendLine("    title: 'Имя сервера из подписки'")
+            appendLine("    description: 'Точное имя узла из proxies. Не указывайте группу, DIRECT или URL.'")
+            appendLine("    required: true")
+        } else {
+            appendLine("name: 'Independent RU Routing'")
+            appendLine("desc: 'Маршрутизация для РФ. Выберите свой VPN-сервер в группе RU-PROXY.'")
+        }
         appendLine("mode: rule")
         appendLine()
-        appendLine("# Группа использует серверы и провайдеров действующей подписки.")
-        appendLine("# Выберите рабочий сервер. REJECT предотвращает переход на DIRECT при пустой подписке.")
+        appendLine("# REJECT исключает пустую группу, которую Stash трактует как DIRECT.")
         appendLine("proxy-groups:")
-        appendLine("  - name: RU-PROXY")
+        // Отдельное имя не наследует выбранный REJECT из универсальной группы.
+        val group = if (singleServer) "RU-VPS" else "RU-PROXY"
+        appendLine("  - name: $group")
         appendLine("    type: select")
-        appendLine("    include-all: true")
+        if (!singleServer) appendLine("    include-all: true")
         appendLine("    proxies:")
+        if (singleServer) appendLine("      - '\${args.server}'")
         appendLine("      - REJECT")
         appendLine()
         appendLine("rule-providers:")
@@ -267,10 +291,13 @@ fun renderOverride(): String =
         appendLine()
         appendLine("# Замена исключает перехват трафика прежними правилами подписки.")
         appendLine("rules: #!replace")
-        stashRules.forEach { rule -> appendLine("  - ${yamlQuote(rule)}") }
+        stashRules.forEach { rule ->
+            appendLine("  - ${yamlQuote(rule.replace(",RU-PROXY", ",$group"))}")
+        }
     }
 val stashOverride = renderOverride()
 generatedFiles[outputDirectory.resolve("routing.stoverride")] = stashOverride
+generatedFiles[outputDirectory.resolve("routing-single.stoverride")] = renderOverride(singleServer = true)
 // Сохраняем прежний адрес автообновления уже установленных дополнений Stash.
 generatedFiles[Path.of("rules/Independent-RU-Routing.stoverride")] = stashOverride
 
@@ -305,7 +332,7 @@ stashRules.filter { it.startsWith("RULE-SET,") }.forEach { rule ->
 generatedFiles[outputDirectory.resolve("dns.stoverride")] =
     buildString {
         appendLine("# Сгенерировано scripts/generate-stash.main.kts; не редактировать вручную.")
-        appendLine("# Требует включённого routing.stoverride и Stash iOS 3.6+ / macOS 4.3+.")
+        appendLine("# Требует одного из профилей маршрутизации Stash. Версии для DNS: iOS 3.6+ / macOS 4.3+.")
         appendLine("name: 'Independent RU DNS'")
         appendLine("desc: 'Прямой DoH, отдельный DNS для явных DIRECT-сервисов. Требует Independent RU Routing.'")
         appendLine("dns:")

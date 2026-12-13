@@ -1,0 +1,27 @@
+# Выделенные домены загрузок и связанных сеансов из зарубежного DIRECT.
+# Только для Stash. Не добавлять общие зоны CDN и IP-диапазоны хостингов.
+
+# Steam: магазин, вход, серверы клиента, игры и пользовательский контент.
+DOMAIN-SUFFIX,steampowered.com
+DOMAIN-SUFFIX,steamserver.net
+DOMAIN-SUFFIX,steamcontent.com
+DOMAIN-SUFFIX,steamstatic.com
+DOMAIN-SUFFIX,steamusercontent.com
+DOMAIN-SUFFIX,steamgames.com
+DOMAIN-SUFFIX,steamcommunity.com
+DOMAIN,steampipe.akamaized.net
+DOMAIN,steamcdn-a.akamaihd.net
+DOMAIN,steamuserimages-a.akamaihd.net
+
+# Apple: обновления ОС, App Store и файлы iCloud. Private Relay остаётся через VPN.
+DOMAIN-SUFFIX,cdn-apple.com
+DOMAIN-SUFFIX,apps.apple.com
+DOMAIN-SUFFIX,itunes.apple.com
+DOMAIN-SUFFIX,mzstatic.com
+DOMAIN-SUFFIX,icloud-content.com
+DOMAIN,appldnld.apple.com
+DOMAIN,swcdn.apple.com
+DOMAIN,swdist.apple.com
+DOMAIN,swdownload.apple.com
+DOMAIN,devimages-cdn.apple.com
+DOMAIN,download.developer.apple.com

@@ -1257,25 +1257,41 @@ fun stashYamlSection(lines: List<String>, name: String): List<String> {
     return lines.drop(start + 1).takeWhile { it.startsWith(' ') }
 }
 
-fun readStashOverride(path: Path): StashOverrideCheck {
+fun readStashOverride(path: Path, singleServer: Boolean = false): StashOverrideCheck {
     val lines =
         Files
             .readAllLines(path)
             .filter { it.isNotBlank() && !it.trimStart().startsWith('#') }
     val rootKeys = lines.filterNot { it.startsWith(' ') }.map { it.substringBefore(':') }
-    check(rootKeys == listOf("name", "desc", "mode", "proxy-groups", "rule-providers", "rules")) {
+    val parameters = if (singleServer) listOf("arguments-version", "arguments") else emptyList()
+    check(rootKeys == listOf("name", "desc") + parameters + listOf("mode", "proxy-groups", "rule-providers", "rules")) {
         "Неожиданная структура override $path: $rootKeys"
     }
     check("mode: rule" in lines && "rules: #!replace" in lines) {
         "$path: нужны mode: rule и полная замена правил"
     }
-    check(stashYamlSection(lines, "proxy-groups") == listOf(
-        "  - name: RU-PROXY",
-        "    type: select",
-        "    include-all: true",
-        "    proxies:",
-        "      - REJECT"
-    )) { "$path: группа должна брать серверы подписки и содержать REJECT на случай пустого списка" }
+    val group = stashYamlSection(lines, "proxy-groups")
+    if (singleServer) {
+        val args = stashYamlSection(lines, "arguments")
+        check("arguments-version: 1" in lines && args.firstOrNull() == "  server:" &&
+            "    type: input" in args && "    required: true" in args && args.none { it.trim().startsWith("default:") }
+        ) { "$path: имя узла должно задаваться локально без значения по умолчанию" }
+        check(group == listOf(
+            "  - name: RU-VPS",
+            "    type: select",
+            "    proxies:",
+            "      - '\${args.server}'",
+            "      - REJECT"
+        )) { "$path: первым должен быть выбранный узел, вторым REJECT" }
+    } else {
+        check(group == listOf(
+            "  - name: RU-PROXY",
+            "    type: select",
+            "    include-all: true",
+            "    proxies:",
+            "      - REJECT"
+        )) { "$path: группа должна брать серверы подписки и содержать REJECT на случай пустого списка" }
+    }
     val providers = linkedMapOf<String, StashProviderCheck>()
     var current: StashProviderCheck? = null
     stashYamlSection(lines, "rule-providers").forEach { line ->
@@ -1458,6 +1474,11 @@ fun verifyStashDns(remote: StashOverrideCheck, decodedProviders: Map<String, Lis
         "api.ozon.ru" to direct,
         "netmonet.co" to direct,
         "apple.com" to direct,
+        "updates.cdn-apple.com" to direct,
+        "login.steampowered.com" to direct,
+        "cmp2-fra1.steamserver.net" to direct,
+        "mask.icloud.com" to global,
+        "mask-h2.icloud.com" to global,
         nationalCanary to direct,
         "unlisted-routing-check.example" to global,
         "printer.local.evil.example" to global,
@@ -1476,6 +1497,12 @@ fun verifyStash() {
         Files.readAllBytes(Path.of("stash/routing.stoverride"))
     )) { "Прежний URL дополнения Stash должен отдавать тот же автообновляемый профиль" }
     val remote = readStashOverride(Path.of("stash/routing.stoverride"))
+    val single = readStashOverride(Path.of("stash/routing-single.stoverride"), singleServer = true)
+    check(single.providers == remote.providers &&
+        single.ruleLines == remote.ruleLines.map { it.replace(",RU-PROXY", ",RU-VPS") }
+    ) { "Различаются маршруты или источники Stash для одного и нескольких серверов" }
+    val directDownloads = activeLines(Path.of("data/stash-direct-downloads.list"))
+    val relayHosts = listOf("mask.icloud.com", "mask-h2.icloud.com")
     val baseUrl = "https://raw.githubusercontent.com/Safronov-N/ru-routing-profiles/main/stash/rules"
     val xDomains = listOf("x.com", "twitter.com", "t.co", "twimg.com")
     val sourceLists = expectedLocalLists.associateBy { name ->
@@ -1497,8 +1524,23 @@ fun verifyStash() {
         "path" to "./rule-providers/$telegramIpProvider.text",
         "interval" to "21600"
     )) { "Stash: неверные параметры официального IP-списка Telegram" }
-    // Диапазоны для офлайн-проверки IPv4 и IPv6. Актуальный список загружает Stash.
-    val telegramRanges = listOf("149.154.160.0/20", "2001:b28:f23d::/48")
+    // Снимок core.telegram.org/resources/cidr.txt от 13.12.2026 нужен и для проверки полноты живого ответа.
+    val knownTelegramRanges = listOf(
+        "91.108.56.0/22", "91.108.4.0/22", "91.108.8.0/22", "91.108.16.0/22", "91.108.12.0/22",
+        "149.154.160.0/20", "91.105.192.0/23", "91.108.20.0/22", "185.76.151.0/24",
+        "2001:b28:f23d::/48", "2001:b28:f23f::/48", "2001:67c:4e8::/48", "2001:b28:f23c::/48", "2a0a:f280::/32"
+    )
+    val telegramPath = Path.of("build/telegram-ip.txt")
+    val telegramRanges = if (Files.isRegularFile(telegramPath)) {
+        activeLines(telegramPath).also { ranges ->
+            check(ranges.isNotEmpty() && ranges.distinct().size == ranges.size) {
+                "Stash: список Telegram пуст или содержит дубликаты"
+            }
+        }
+    } else {
+        println("Stash: Telegram проверяется по контрольному снимку")
+        knownTelegramRanges
+    }
     val decodedProviders = linkedMapOf<String, List<String>>()
     decodedProviders[telegramIpProvider] = stashPayloadRules(telegramRanges, "ipcidr")
     var payloadCount = 0
@@ -1527,12 +1569,12 @@ fun verifyStash() {
         val sourceRules = activeLines(Path.of("rules", sourceName)).filterNot {
             it.startsWith("DOMAIN-KEYWORD,") || it.startsWith("DOMAIN-WILDCARD,")
         }
-        val expectedRules =
-            if (sourceName == "PROXY_DOMAIN.list") {
-                (sourceRules + xDomains.map { "DOMAIN-SUFFIX,$it" }).distinct()
-            } else {
-                sourceRules
-            }
+        val expectedRules = when (sourceName) {
+            "PROXY_DOMAIN.list" ->
+                (sourceRules + xDomains.map { "DOMAIN-SUFFIX,$it" } + relayHosts.map { "DOMAIN,$it" }).distinct()
+            "DIRECT_PRIORITY_DOMAIN.list" -> sourceRules + directDownloads
+            else -> sourceRules
+        }
         check(restoredRules == expectedRules) {
             "Stash: при конвертации $sourceName изменились тип, значение или порядок правил"
         }
@@ -1557,7 +1599,7 @@ fun verifyStash() {
                 expectedOrder.add("RULE-SET,$telegramIpProvider,RU-PROXY,no-resolve")
             }
             expectedOrder.add("RULE-SET,$provider,$policy")
-        } else {
+        } else if (line != "GEOIP,RU,DIRECT") {
             expectedOrder.add(parts.mapIndexed { index, part ->
                 when {
                     index == 0 && part == "FINAL" -> "MATCH"
@@ -1577,8 +1619,10 @@ fun verifyStash() {
     )
     expectedOrder.addAll(firstDomain, localRules.filterNot { it in expectedOrder })
     check(remote.ruleLines == expectedOrder) { "Stash: изменён полный порядок DOMAIN/IP-правил" }
-    check(remote.ruleLines.count { it.startsWith("MATCH,") } == 1 &&
-        remote.ruleLines.last() == "MATCH,RU-PROXY") { "Stash: нужен единственный завершающий MATCH,RU-PROXY" }
+    check(remote.ruleLines.none { it.startsWith("GEOIP,") } &&
+        remote.ruleLines.count { it.startsWith("MATCH,") } == 1 &&
+        remote.ruleLines.takeLast(2) == listOf("RULE-SET,ru-direct-ip,DIRECT", "MATCH,RU-PROXY")
+    ) { "Stash: за российским IP-набором должен сразу идти единственный MATCH,RU-PROXY" }
     val stashRules = remote.ruleLines.flatMap { line ->
         val parts = line.split(',').map { if (it == "RU-PROXY") "PROXY" else it }
         when (parts[0]) {
@@ -1607,11 +1651,44 @@ fun verifyStash() {
             check(actual.type == "FINAL") { "Stash $target перехвачен слишком широким правилом" }
         }
     }
-    (xDomains + listOf("api.x.com", "pbs.twimg.com", "video.twimg.com")).forEach { target ->
+    (xDomains + relayHosts + listOf("api.x.com", "pbs.twimg.com", "video.twimg.com")).forEach { target ->
         val actual = matchedRule(stashRules, target)
         check(actual.source == "stash:ru-proxy-domain" && actual.policy == "PROXY") {
             "Stash: $target должен идти через основной набор прокси-доменов"
         }
+    }
+    val foreign = rules.filter { it.source == "rules/DIRECT_FOREIGN_DOMAIN.list" }
+    val prioritySource = "stash:ru-direct-priority-domain"
+    directDownloads.forEach { entry ->
+        val rule = parseInlineRule("$entry,DIRECT", prioritySource)
+        val host = rule.value
+        check(rule.type in setOf("DOMAIN", "DOMAIN-SUFFIX") && '.' in host && !icannSuffixes.contains(host)) {
+            "Stash: слишком широкое исключение для загрузок $entry"
+        }
+        check(foreign.any {
+            (it.type == "DOMAIN-SUFFIX" || rule.type == "DOMAIN") && matchesDomain(it, host)
+        }) { "Stash: $entry выходит за границы зарубежных сервисов DIRECT" }
+        check(matchedRule(stashRules, host).source == prioritySource) { "Stash: исключение $entry перекрыто" }
+        val conflicts = communityDomains.filter { domain ->
+            matchesDomain(rule, domain) || host.endsWith(".$domain")
+        }
+        if (conflicts.isNotEmpty()) println("::warning::Stash DIRECT $host перекрывает community: $conflicts")
+    }
+    listOf(
+        "login.steampowered.com", "cmp2-fra1.steamserver.net", "cache.steamcontent.com", "steampipe.akamaized.net",
+        "updates.cdn-apple.com", "appleid.cdn-apple.com", "is1-ssl.mzstatic.com", "files.icloud-content.com",
+        "swcdn.apple.com", "download.developer.apple.com"
+    ).forEach { target ->
+        val route = matchedRule(stashRules, target)
+        check(route.source == prioritySource && route.policy == "DIRECT") {
+            "Stash: $target должен идти напрямую раньше Re-filter"
+        }
+    }
+    listOf(
+        "other.akamaized.net", "other.akamaihd.net", "other.cloudfront.net", "apple.com", "icloud.com",
+        "sub.steampipe.akamaized.net", "updates.cdn-apple.com.evil.example", "notsteamcontent.com"
+    ).forEach { target ->
+        check(matchedRule(stashRules, target).source != prioritySource) { "Лишнее исключение DIRECT: $target" }
     }
     val cidrs =
         stashRules
@@ -1628,18 +1705,17 @@ fun verifyStash() {
             if (!isLiteral && rule.type.startsWith("DOMAIN") && matchesDomain(rule, target)) {
                 return rule to lookups
             }
-            if (rule.type in setOf("IP-CIDR", "IP-CIDR6", "GEOIP")) {
+            if (rule.type in setOf("IP-CIDR", "IP-CIDR6")) {
                 if (address == null && !rule.noResolve) {
                     check(index > lastDomain) { "Stash: DNS вызван до завершения DOMAIN-фазы" }
                     address = InetAddress.getByName(dnsAnswer).address
                     lookups++
                 }
                 val currentAddress = address
-                if (rule.type != "GEOIP" && currentAddress != null &&
+                if (currentAddress != null &&
                     matchesHappCidr(checkNotNull(cidrs[rule.value]), currentAddress)) {
                     return rule to lookups
                 }
-                // GEOIP-базу клиента здесь не подменяем; RU проверяется реальным provider выше.
             }
             if (rule.type == "FINAL") return rule to lookups
         }
@@ -1671,7 +1747,19 @@ fun verifyStash() {
     check(knownProxyRu.first.policy == "PROXY" && knownProxyRu.second == 0) {
         "Stash: российский IP не должен переопределять доменное правило PROXY"
     }
-    listOf("149.154.167.51", "2001:b28:f23d::1").forEach { address ->
+    val telegramChecks = mutableSetOf("149.154.167.51", "2001:b28:f23d::1")
+    (knownTelegramRanges + telegramRanges).distinct().forEach { range ->
+        val (address, prefix) = range.split('/')
+        val cidr = HappCidr(InetAddress.getByName(address).address, prefix.toInt())
+        val last = cidr.address.copyOf()
+        for (bit in cidr.prefix until last.size * 8) {
+            val index = bit / 8
+            last[index] = (last[index].toInt() or (128 shr (bit % 8))).toByte()
+        }
+        telegramChecks.add(InetAddress.getByAddress(cidr.address).hostAddress)
+        telegramChecks.add(InetAddress.getByAddress(last).hostAddress)
+    }
+    telegramChecks.forEach { address ->
         val (rule, lookups) = routeWithDns(address)
         check(rule.source == "stash:$telegramIpProvider" && rule.policy == "PROXY" && rule.noResolve && lookups == 0) {
             "Stash: $address должен совпадать с IP-правилом Telegram без DNS"
@@ -1690,6 +1778,7 @@ fun verifyStash() {
         "Stash: неизвестный зарубежный адрес должен попадать в MATCH после IP-фазы"
     }
     verifyStashDns(remote, decodedProviders)
+    println("Stash: ${directDownloads.size} исключений DIRECT, ${telegramRanges.size} сетей Telegram, оба профиля")
     println("Stash: ${remote.providers.size} автообновляемых providers, $payloadCount локальных записей проверены")
     println("Stash: ${expectations.size} маршрутов, локальные сети, mDNS и порядок DNS/IP проверены")
 }

@@ -1,0 +1,116 @@
+# Сгенерировано из shadowrocket.conf и rules/*.list; не редактировать вручную.
+name: 'Independent RU Routing · 1 VPS'
+desc: 'Stash 5.0+. Включите вместо обычного Independent RU Routing.'
+arguments-version: 1
+arguments:
+  server:
+    type: input
+    title: 'Имя сервера из подписки'
+    description: 'Точное имя узла из proxies. Не указывайте группу, DIRECT или URL.'
+    required: true
+mode: rule
+
+# REJECT исключает пустую группу, которую Stash трактует как DIRECT.
+proxy-groups:
+  - name: RU-VPS
+    type: select
+    proxies:
+      - '${args.server}'
+      - REJECT
+
+rule-providers:
+  ru-proxy-domain:
+    type: http
+    behavior: domain
+    format: yaml
+    url: https://raw.githubusercontent.com/Safronov-N/ru-routing-profiles/main/stash/rules/proxy-domain.yaml
+    path: ./rule-providers/ru-proxy-domain.yaml
+    interval: 21600
+  ru-direct-priority-domain:
+    type: http
+    behavior: domain
+    format: yaml
+    url: https://raw.githubusercontent.com/Safronov-N/ru-routing-profiles/main/stash/rules/direct-priority-domain.yaml
+    path: ./rule-providers/ru-direct-priority-domain.yaml
+    interval: 21600
+  ru-proxy-refilter-community:
+    type: http
+    behavior: domain
+    format: yaml
+    url: https://raw.githubusercontent.com/Safronov-N/ru-routing-profiles/main/stash/rules/proxy-refilter-community.yaml
+    path: ./rule-providers/ru-proxy-refilter-community.yaml
+    interval: 21600
+  ru-proxy-refilter-domain:
+    type: http
+    behavior: domain
+    format: yaml
+    url: https://raw.githubusercontent.com/Safronov-N/ru-routing-profiles/main/stash/rules/proxy-refilter-domain.yaml
+    path: ./rule-providers/ru-proxy-refilter-domain.yaml
+    interval: 21600
+  ru-direct-domain:
+    type: http
+    behavior: domain
+    format: yaml
+    url: https://raw.githubusercontent.com/Safronov-N/ru-routing-profiles/main/stash/rules/direct-domain.yaml
+    path: ./rule-providers/ru-direct-domain.yaml
+    interval: 21600
+  ru-direct-foreign-domain:
+    type: http
+    behavior: domain
+    format: yaml
+    url: https://raw.githubusercontent.com/Safronov-N/ru-routing-profiles/main/stash/rules/direct-foreign-domain.yaml
+    path: ./rule-providers/ru-direct-foreign-domain.yaml
+    interval: 21600
+  ru-direct-ip:
+    type: http
+    behavior: ipcidr
+    format: yaml
+    url: https://raw.githubusercontent.com/Safronov-N/ru-routing-profiles/main/stash/rules/direct-ip.yaml
+    path: ./rule-providers/ru-direct-ip.yaml
+    interval: 21600
+  telegram-ip:
+    type: http
+    behavior: ipcidr
+    format: text
+    url: https://core.telegram.org/resources/cidr.txt
+    path: ./rule-providers/telegram-ip.text
+    interval: 21600
+
+# Замена исключает перехват трафика прежними правилами подписки.
+rules: #!replace
+  - 'IP-CIDR,10.0.0.0/8,DIRECT,no-resolve'
+  - 'IP-CIDR,100.64.0.0/10,DIRECT,no-resolve'
+  - 'IP-CIDR,127.0.0.0/8,DIRECT,no-resolve'
+  - 'IP-CIDR,169.254.0.0/16,DIRECT,no-resolve'
+  - 'IP-CIDR,172.16.0.0/12,DIRECT,no-resolve'
+  - 'IP-CIDR,192.168.0.0/16,DIRECT,no-resolve'
+  - 'IP-CIDR6,::1/128,DIRECT,no-resolve'
+  - 'IP-CIDR6,fc00::/7,DIRECT,no-resolve'
+  - 'IP-CIDR6,fe80::/10,DIRECT,no-resolve'
+  - 'IP-CIDR,224.0.0.251/32,DIRECT,no-resolve'
+  - 'IP-CIDR6,ff02::fb/128,DIRECT,no-resolve'
+  - 'DOMAIN-SUFFIX,local,DIRECT'
+  - 'DOMAIN-SUFFIX,home.arpa,DIRECT'
+  - 'DOMAIN-SUFFIX,2ip.ru,RU-VPS'
+  - 'DOMAIN-SUFFIX,2ip.io,RU-VPS'
+  - 'DOMAIN-SUFFIX,ipify.org,RU-VPS'
+  - 'DOMAIN-SUFFIX,ifconfig.me,RU-VPS'
+  - 'DOMAIN-SUFFIX,ip.sb,RU-VPS'
+  - 'DOMAIN-SUFFIX,checkip.amazonaws.com,RU-VPS'
+  - 'DOMAIN-SUFFIX,ipapi.is,RU-VPS'
+  - 'DOMAIN-SUFFIX,iplocate.io,RU-VPS'
+  - 'DOMAIN-SUFFIX,showip.net,RU-VPS'
+  - 'DOMAIN-WILDCARD,chatgpt-async-webps-prod-*-*.webpubsub.azure.com,RU-VPS'
+  - 'RULE-SET,ru-proxy-domain,RU-VPS'
+  - 'RULE-SET,ru-direct-priority-domain,DIRECT'
+  - 'RULE-SET,ru-proxy-refilter-community,RU-VPS'
+  - 'DOMAIN-SUFFIX,ru,DIRECT'
+  - 'DOMAIN-SUFFIX,xn--p1ai,DIRECT'
+  - 'DOMAIN-SUFFIX,su,DIRECT'
+  - 'DOMAIN-SUFFIX,by,DIRECT'
+  - 'RULE-SET,ru-proxy-refilter-domain,RU-VPS'
+  - 'RULE-SET,ru-direct-domain,DIRECT'
+  - 'RULE-SET,ru-direct-foreign-domain,DIRECT'
+  - 'RULE-SET,telegram-ip,RU-VPS,no-resolve'
+  - 'RULE-SET,ru-direct-ip,DIRECT'
+  - 'MATCH,RU-VPS'

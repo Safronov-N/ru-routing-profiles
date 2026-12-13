@@ -390,3 +390,5 @@ payload:
   - '+.twitter.com'
   - '+.t.co'
   - '+.twimg.com'
+  - 'mask.icloud.com'
+  - 'mask-h2.icloud.com'
