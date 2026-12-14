@@ -1,13 +1,13 @@
 # Снимки независимых источников маршрутизации
 source_profile=independent-v1
 domain_rule_minimization=suffix-coverage-v1
-v2fly_commit=51adeaf86cb21c3a32963d9f4a42e2e3d29f7f9c
-v2fly_category_ru_updated_at=2026-11-30T09:53:16Z
+v2fly_commit=de0da556efcedcde5a4f8e8499207418de689981
+v2fly_category_ru_updated_at=2026-12-14T12:29:04Z
 v2fly_proxy_categories=youtube,telegram,github,instagram,discord,google-play,openai
 v2fly_proxy_rules=388
 manual_proxy_rules=1
 proxy_rules_total=389
-v2fly_direct_rules=2170
+v2fly_direct_rules=2179
 v2fly_foreign_direct_categories=microsoft,apple,epicgames,riot,escapefromtarkov,steam,twitch,pinterest,faceit
 v2fly_foreign_direct_rules=2176
 manual_foreign_direct_rules=10
@@ -20,8 +20,8 @@ refilter_domains_updated_at=2026-11-25T08:19:30Z
 refilter_base_updated_at=2026-05-31T20:19:06Z
 refilter_ooni_updated_at=2026-11-25T08:19:30Z
 refilter_community_updated_at=2026-11-07T06:05:58Z
-public_suffix_version=2026-10-28_13-15-55_UTC
-public_suffix_sha256=1f96bae40adfc22ca2474d7c0099bbcfcb25aefd3e2547b5c2147c0dd2e3ebd9
+public_suffix_version=2026-12-13_18-26-49_UTC
+public_suffix_sha256=be3c5efd9195a1085de3e1520363d0bce8908752a69790d561fd90a7833f78c6
 refilter_public_suffix_excluded=2
 refilter_public_suffix_excluded_domains=com.cy,gov.pl
 refilter_broad_national_excluded=23200

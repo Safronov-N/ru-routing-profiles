@@ -1,8 +1,7 @@
 # Сгенерировано из проверенного источника
-# Source commit: 51adeaf86cb21c3a32963d9f4a42e2e3d29f7f9c
+# Source commit: de0da556efcedcde5a4f8e8499207418de689981
 DOMAIN,kp-config-smart-tv.akamaized.net
 DOMAIN,kp-configs-smart-tv.s3.eu-central-1.amazonaws.com
-DOMAIN,mvideo.edna.io
 DOMAIN-SUFFIX,1917live.red
 DOMAIN-SUFFIX,24h.tv
 DOMAIN-SUFFIX,2gis.ae
@@ -29,6 +28,7 @@ DOMAIN-SUFFIX,adygtelecom.com
 DOMAIN-SUFFIX,ahilesva.info
 DOMAIN-SUFFIX,alefbank.com
 DOMAIN-SUFFIX,alfa.me
+DOMAIN-SUFFIX,alfabank.sale
 DOMAIN-SUFFIX,alfabank.st
 DOMAIN-SUFFIX,algoritmika.org
 DOMAIN-SUFFIX,amt-insurance.com
@@ -157,6 +157,8 @@ DOMAIN-SUFFIX,eadaily.info
 DOMAIN-SUFFIX,eadaily.net
 DOMAIN-SUFFIX,eadaily.org
 DOMAIN-SUFFIX,eaptechka.online
+DOMAIN-SUFFIX,edna.id
+DOMAIN-SUFFIX,edna.io
 DOMAIN-SUFFIX,edu22.info
 DOMAIN-SUFFIX,eligens.cl
 DOMAIN-SUFFIX,eligens.com.br
@@ -359,6 +361,7 @@ DOMAIN-SUFFIX,koronapay.com
 DOMAIN-SUFFIX,koshelek.app
 DOMAIN-SUFFIX,ktalk.host
 DOMAIN-SUFFIX,ktech.team
+DOMAIN-SUFFIX,kvantora.ai
 DOMAIN-SUFFIX,lenta.com
 DOMAIN-SUFFIX,lenta.tech
 DOMAIN-SUFFIX,lexgarant.com
@@ -662,10 +665,12 @@ DOMAIN-SUFFIX,tinkoff-group.com
 DOMAIN-SUFFIX,tinkoff.ai
 DOMAIN-SUFFIX,tinkoffmobile.com
 DOMAIN-SUFFIX,tips.tips
+DOMAIN-SUFFIX,tiwi.pro
 DOMAIN-SUFFIX,tochka-tech.com
 DOMAIN-SUFFIX,tochka.com
 DOMAIN-SUFFIX,tok.media
 DOMAIN-SUFFIX,tokenator.top
+DOMAIN-SUFFIX,tomyo.app
 DOMAIN-SUFFIX,trbcdn.net
 DOMAIN-SUFFIX,turbopages.org
 DOMAIN-SUFFIX,tvoyodbo.online
