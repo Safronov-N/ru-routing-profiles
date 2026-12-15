@@ -42,5 +42,5 @@
   "BlockIp": [],
   "DomainStrategy": "IPIfNonMatch",
   "FakeDNS": "true",
-  "LastUpdated": "1797299663"
+  "LastUpdated": "1797363176"
 }

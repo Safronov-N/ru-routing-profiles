@@ -1,5 +1,5 @@
 # Сгенерировано из проверенного источника
-# Source commit: 59d75c314bb3de43e8f864dc86d35bf588d9fff7
+# Source commit: ed62611d7bee44136a630e233c29e4cd07cf155c
 DOMAIN,kp-config-smart-tv.akamaized.net
 DOMAIN,kp-configs-smart-tv.s3.eu-central-1.amazonaws.com
 DOMAIN-SUFFIX,1917live.red
@@ -659,6 +659,7 @@ DOMAIN-SUFFIX,tildacdn.com
 DOMAIN-SUFFIX,tildacdn.net
 DOMAIN-SUFFIX,timeweb.cloud
 DOMAIN-SUFFIX,timeweb.com
+DOMAIN-SUFFIX,timeweb.org
 DOMAIN-SUFFIX,timeweb.tech
 DOMAIN-SUFFIX,timewebcloud.kz
 DOMAIN-SUFFIX,tinkoff-group.com
@@ -674,6 +675,7 @@ DOMAIN-SUFFIX,tomyo.app
 DOMAIN-SUFFIX,trbcdn.net
 DOMAIN-SUFFIX,turbopages.org
 DOMAIN-SUFFIX,tvoyodbo.online
+DOMAIN-SUFFIX,twc1.net
 DOMAIN-SUFFIX,ubs.com
 DOMAIN-SUFFIX,ucoz.ae
 DOMAIN-SUFFIX,ucoz.club
