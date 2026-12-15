@@ -1,5 +1,5 @@
 # Сгенерировано из проверенного источника
-# Source commit: de0da556efcedcde5a4f8e8499207418de689981
+# Source commit: 59d75c314bb3de43e8f864dc86d35bf588d9fff7
 DOMAIN,copilotprodattachments.blob.core.windows.net
 DOMAIN,discord-attachments-uploads-prd.storage.googleapis.com
 DOMAIN,github-api.arkoselabs.com
@@ -217,6 +217,7 @@ DOMAIN-SUFFIX,wwwinstagram.com
 DOMAIN-SUFFIX,xn--ngstr-lra8j.com
 DOMAIN-SUFFIX,youtu.be
 DOMAIN-SUFFIX,youtube
+DOMAIN-SUFFIX,youtube-3rd-party.com
 DOMAIN-SUFFIX,youtube-nocookie.com
 DOMAIN-SUFFIX,youtube-ui.l.google.com
 DOMAIN-SUFFIX,youtube.ae
