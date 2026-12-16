@@ -180,6 +180,7 @@ payload:
   - '+.openai.com'
   - '+.openai.com.cdn.cloudflare.net'
   - '+.openai.org'
+  - '+.openaifoundation.org'
   - '+.openaimerge.com'
   - '+.opensource.guide'
   - '+.play-fe.googleapis.com'

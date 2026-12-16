@@ -1,12 +1,12 @@
 # Снимки независимых источников маршрутизации
 source_profile=independent-v1
 domain_rule_minimization=suffix-coverage-v1
-v2fly_commit=fbb87d2f0aae61a10d7c06287e97bf3ef120f701
+v2fly_commit=345470dac5b0f053cfa7733a93a8fc5858baed67
 v2fly_category_ru_updated_at=2026-12-16T03:41:17Z
 v2fly_proxy_categories=youtube,telegram,github,instagram,discord,google-play,openai
-v2fly_proxy_rules=389
+v2fly_proxy_rules=390
 manual_proxy_rules=1
-proxy_rules_total=390
+proxy_rules_total=391
 v2fly_direct_rules=2186
 v2fly_foreign_direct_categories=microsoft,apple,epicgames,riot,escapefromtarkov,steam,twitch,pinterest,faceit
 v2fly_foreign_direct_rules=2176
