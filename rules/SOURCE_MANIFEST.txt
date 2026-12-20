@@ -1,7 +1,7 @@
 # Снимки независимых источников маршрутизации
 source_profile=independent-v1
 domain_rule_minimization=suffix-coverage-v1
-v2fly_commit=eed93f0164d3309ec4e987dbac484223820e1b14
+v2fly_commit=99cde8bde28579f70aeeadbaa338e7e85a2f3b40
 v2fly_category_ru_updated_at=2026-12-16T03:41:17Z
 v2fly_proxy_categories=youtube,telegram,github,instagram,discord,google-play,openai
 v2fly_proxy_rules=390
