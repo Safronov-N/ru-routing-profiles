@@ -1,5 +1,5 @@
 # Сгенерировано из проверенного источника
-# Source commit: 99cde8bde28579f70aeeadbaa338e7e85a2f3b40
+# Source commit: 091604b5a3d20aa5793bbb8fc92033f9c9f59208
 DOMAIN,a4e8s8k3.map2.ssl.hwcdn.net
 DOMAIN,appleworldwidedeveloper.hb-api.omtrdc.net
 DOMAIN,appleworldwidedeveloper.sc.omtrdc.net
@@ -59,6 +59,7 @@ DOMAIN,notary-submissions-prod.s3.us-west-2.amazonaws.com
 DOMAIN,officecdn-microsoft-com.akamaized.net
 DOMAIN,p-events-delivery.akamaized.net
 DOMAIN,rink.hockeyapp.net
+DOMAIN,riotgamespatcher-a.akamaihd.net
 DOMAIN,statics-marketingsites-eas-ms-com.akamaized.net
 DOMAIN,statics-marketingsites-eus-ms-com.akamaized.net
 DOMAIN,statics-marketingsites-wcus-ms-com.akamaized.net
@@ -462,6 +463,7 @@ DOMAIN-SUFFIX,appule.com
 DOMAIN-SUFFIX,appye.com
 DOMAIN-SUFFIX,apyle.com
 DOMAIN-SUFFIX,apzones.com
+DOMAIN-SUFFIX,arcane.com
 DOMAIN-SUFFIX,artstation.com
 DOMAIN-SUFFIX,artstationmedia.com
 DOMAIN-SUFFIX,asp.net
@@ -518,6 +520,7 @@ DOMAIN-SUFFIX,azuresmartspaces.net
 DOMAIN-SUFFIX,azurestackvalidation.com
 DOMAIN-SUFFIX,azurestaticapps.net
 DOMAIN-SUFFIX,azurewebsites.net
+DOMAIN-SUFFIX,bandletale.com
 DOMAIN-SUFFIX,battlebreakers.com
 DOMAIN-SUFFIX,beatbd.com
 DOMAIN-SUFFIX,beatbydre2013.com
@@ -906,6 +909,7 @@ DOMAIN-SUFFIX,chomp.com
 DOMAIN-SUFFIX,cloudapp.net
 DOMAIN-SUFFIX,cloudappsecurity.com
 DOMAIN-SUFFIX,codethemicrobit.com
+DOMAIN-SUFFIX,competetft.com
 DOMAIN-SUFFIX,convrgencegame.com
 DOMAIN-SUFFIX,cooliphonecasesstore.com
 DOMAIN-SUFFIX,coolmonster.net
@@ -1039,6 +1043,7 @@ DOMAIN-SUFFIX,elderscrolls.com
 DOMAIN-SUFFIX,emac.co.in
 DOMAIN-SUFFIX,emac.in
 DOMAIN-SUFFIX,emagic.de
+DOMAIN-SUFFIX,emea-competitiveops.com
 DOMAIN-SUFFIX,epicgames.com
 DOMAIN-SUFFIX,epicgames.dev
 DOMAIN-SUFFIX,epicgamescdn.com
@@ -1122,6 +1127,7 @@ DOMAIN-SUFFIX,headphoneses.com
 DOMAIN-SUFFIX,headphonesretailer.com
 DOMAIN-SUFFIX,hebiphone.com
 DOMAIN-SUFFIX,hellokittybeats.com
+DOMAIN-SUFFIX,hextechmayhem.com
 DOMAIN-SUFFIX,hf-iphone.com
 DOMAIN-SUFFIX,highbolt.net
 DOMAIN-SUFFIX,highdefinitionbeatsbydre.com
@@ -1823,6 +1829,8 @@ DOMAIN-SUFFIX,playartifact.com
 DOMAIN-SUFFIX,playfab.com
 DOMAIN-SUFFIX,playfabapi.com
 DOMAIN-SUFFIX,playparagon.com
+DOMAIN-SUFFIX,playriftbound.com
+DOMAIN-SUFFIX,playruneterra.com
 DOMAIN-SUFFIX,playvalorant.com
 DOMAIN-SUFFIX,poshtestgallery.com
 DOMAIN-SUFFIX,powerappscdn.net
@@ -1853,6 +1861,7 @@ DOMAIN-SUFFIX,quicktime.tv
 DOMAIN-SUFFIX,quixel.com
 DOMAIN-SUFFIX,quixel.se
 DOMAIN-SUFFIX,radgametools.com
+DOMAIN-SUFFIX,rdatasrv.net
 DOMAIN-SUFFIX,realityscan.com
 DOMAIN-SUFFIX,renovacionoffice.com
 DOMAIN-SUFFIX,renovacionxboxlive.com
@@ -1862,20 +1871,27 @@ DOMAIN-SUFFIX,researchkit.hk
 DOMAIN-SUFFIX,researchkit.net
 DOMAIN-SUFFIX,researchkit.org
 DOMAIN-SUFFIX,researchkit.tv
+DOMAIN-SUFFIX,rgmerch.io
 DOMAIN-SUFFIX,rgpub.io
 DOMAIN-SUFFIX,riot-games.com
+DOMAIN-SUFFIX,riot-store.co.kr
 DOMAIN-SUFFIX,riot.com
 DOMAIN-SUFFIX,riot.net
+DOMAIN-SUFFIX,riotcdn.com
 DOMAIN-SUFFIX,riotcdn.net
+DOMAIN-SUFFIX,riotesports.com
+DOMAIN-SUFFIX,riotesportsdata.com
 DOMAIN-SUFFIX,riotforgegames.com
 DOMAIN-SUFFIX,riotgames.co.kr
 DOMAIN-SUFFIX,riotgames.com
 DOMAIN-SUFFIX,riotgames.info
+DOMAIN-SUFFIX,riotgames.io
 DOMAIN-SUFFIX,riotgames.jp
 DOMAIN-SUFFIX,riotgames.net
 DOMAIN-SUFFIX,riotgames.tv
 DOMAIN-SUFFIX,riotpin.com
 DOMAIN-SUFFIX,riotpoints.com
+DOMAIN-SUFFIX,riotsports.com
 DOMAIN-SUFFIX,roborecall.com
 DOMAIN-SUFFIX,rstatic.net
 DOMAIN-SUFFIX,ruinedking.com
@@ -1916,6 +1932,7 @@ DOMAIN-SUFFIX,skypeassets.com
 DOMAIN-SUFFIX,skypeassets.net
 DOMAIN-SUFFIX,skypedata.akadns.net
 DOMAIN-SUFFIX,solostudioksale.com
+DOMAIN-SUFFIX,songofnunu.com
 DOMAIN-SUFFIX,spektral.cc
 DOMAIN-SUFFIX,spo-msedge.net
 DOMAIN-SUFFIX,sprinklesapp.com
@@ -1961,8 +1978,10 @@ DOMAIN-SUFFIX,szcheapmonsterheadphones.com
 DOMAIN-SUFFIX,t-msedge.net
 DOMAIN-SUFFIX,tailwindtraders.com
 DOMAIN-SUFFIX,tarkov.com
+DOMAIN-SUFFIX,teamfighttactics.com
 DOMAIN-SUFFIX,techhub.ms
 DOMAIN-SUFFIX,tellmewhygame.com
+DOMAIN-SUFFIX,tellstones.com
 DOMAIN-SUFFIX,texture.com
 DOMAIN-SUFFIX,tfsallin.net
 DOMAIN-SUFFIX,the-monster-beats.com
@@ -1970,6 +1989,7 @@ DOMAIN-SUFFIX,thebeatsbydre.com
 DOMAIN-SUFFIX,thebeatsbydre.net
 DOMAIN-SUFFIX,thebeatsheadphonesale.com
 DOMAIN-SUFFIX,thegithubshop.com
+DOMAIN-SUFFIX,themageseeker.com
 DOMAIN-SUFFIX,thinkdifferent.us
 DOMAIN-SUFFIX,timelinestoryteller.com
 DOMAIN-SUFFIX,topbeatsbydrdreoutlet.com
@@ -2000,6 +2020,7 @@ DOMAIN-SUFFIX,unrealtournament.com
 DOMAIN-SUFFIX,usa-beatsbydreheadphonesonsale.net
 DOMAIN-SUFFIX,userpxt.io
 DOMAIN-SUFFIX,uwpcommunitytoolkit.com
+DOMAIN-SUFFIX,valorantesports.com
 DOMAIN-SUFFIX,valve.net
 DOMAIN-SUFFIX,valvesoftware.com
 DOMAIN-SUFFIX,vfsforgit.com
@@ -2032,6 +2053,7 @@ DOMAIN-SUFFIX,webobjects.de
 DOMAIN-SUFFIX,webobjects.eu
 DOMAIN-SUFFIX,webobjects.net
 DOMAIN-SUFFIX,what-fan.net
+DOMAIN-SUFFIX,wildriftesports.com
 DOMAIN-SUFFIX,windows
 DOMAIN-SUFFIX,windows-int.net
 DOMAIN-SUFFIX,windows.com
