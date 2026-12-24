@@ -1,5 +1,5 @@
 # Сгенерировано из проверенного источника
-# Source commit: 2bf8665122405d576138a21d3c7d98858850b3ef
+# Source commit: b5a7d40b2d852bd5021a053bd6149c6c6a0db18c
 DOMAIN,kp-config-smart-tv.akamaized.net
 DOMAIN,kp-configs-smart-tv.s3.eu-central-1.amazonaws.com
 DOMAIN-SUFFIX,1440.space
@@ -125,6 +125,7 @@ DOMAIN-SUFFIX,de-rt.com
 DOMAIN-SUFFIX,de-rt.org
 DOMAIN-SUFFIX,de-rtnews.com
 DOMAIN-SUFFIX,de-rtnews.net
+DOMAIN-SUFFIX,delta-dubbing.online
 DOMAIN-SUFFIX,dert.online
 DOMAIN-SUFFIX,dert.site
 DOMAIN-SUFFIX,dert.tech
