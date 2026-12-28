@@ -1,5 +1,5 @@
 # Сгенерировано из проверенного источника
-# Source commit: a7c1bf078fcf19d9853a74b913b1be8acbf2b9e6
+# Source commit: 5343d81a067f804973486eb9986977b298959363
 DOMAIN,copilotprodattachments.blob.core.windows.net
 DOMAIN,discord-attachments-uploads-prd.storage.googleapis.com
 DOMAIN,github-api.arkoselabs.com
@@ -198,6 +198,7 @@ DOMAIN-SUFFIX,quiz.directory
 DOMAIN-SUFFIX,repo.new
 DOMAIN-SUFFIX,searchgpt.com
 DOMAIN-SUFFIX,sora.com
+DOMAIN-SUFFIX,stel.com
 DOMAIN-SUFFIX,t.me
 DOMAIN-SUFFIX,tdesktop.com
 DOMAIN-SUFFIX,telega.one
