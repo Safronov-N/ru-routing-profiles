@@ -1,5 +1,5 @@
 # Сгенерировано из проверенного источника
-# Source commit: 57de266247eb0cd77aa65763897c3f3e5942ccfa
+# Source commit: 37a5d6a1fe1febf4ca253f976683826b96756f0a
 DOMAIN,a4e8s8k3.map2.ssl.hwcdn.net
 DOMAIN,appleworldwidedeveloper.hb-api.omtrdc.net
 DOMAIN,appleworldwidedeveloper.sc.omtrdc.net
@@ -499,6 +499,7 @@ DOMAIN-SUFFIX,azurecosmos.net
 DOMAIN-SUFFIX,azurecosmosdb.com
 DOMAIN-SUFFIX,azurecosmosdb.info
 DOMAIN-SUFFIX,azurecosmosdb.net
+DOMAIN-SUFFIX,azurecr.io
 DOMAIN-SUFFIX,azuredatabricks.net
 DOMAIN-SUFFIX,azuredevopslaunch.com
 DOMAIN-SUFFIX,azuredigitaltwin.com
@@ -1232,6 +1233,7 @@ DOMAIN-SUFFIX,ingads.com
 DOMAIN-SUFFIX,insidemacintosh.com
 DOMAIN-SUFFIX,insiderdevtour.com
 DOMAIN-SUFFIX,instituteofwar.org
+DOMAIN-SUFFIX,int-azure-api.net
 DOMAIN-SUFFIX,internetexplorer.co
 DOMAIN-SUFFIX,internetexplorer.com
 DOMAIN-SUFFIX,intunewiki.com
@@ -2056,6 +2058,7 @@ DOMAIN-SUFFIX,what-fan.net
 DOMAIN-SUFFIX,wildriftesports.com
 DOMAIN-SUFFIX,windows
 DOMAIN-SUFFIX,windows-int.net
+DOMAIN-SUFFIX,windows-ppe.net
 DOMAIN-SUFFIX,windows.com
 DOMAIN-SUFFIX,windows.net
 DOMAIN-SUFFIX,windows.nl

@@ -125,6 +125,7 @@ rules: #!replace
   - 'DOMAIN-SUFFIX,showip.net,RU-VPS'
   - 'DOMAIN-WILDCARD,chatgpt-async-webps-prod-*-*.webpubsub.azure.com,RU-VPS'
   - 'RULE-SET,ru-proxy-domain,RU-VPS'
+  - 'DOMAIN-REGEX,^productionresultssa\d+\.blob\.core\.windows\.net$,RU-VPS'
   - 'RULE-SET,ru-direct-priority-domain,DIRECT'
   - 'RULE-SET,ru-proxy-refilter-community,RU-VPS'
   - 'DOMAIN-SUFFIX,ru,DIRECT'
