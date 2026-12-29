@@ -969,6 +969,28 @@ val foreignDirectCanaries =
         "faceit.com"
     ) + (0..9).map { number -> "epicgames-download$number.akamaized.net" }
 val dynamicOpenaiCanary = "chatgpt-async-webps-prod-demo-123.webpubsub.azure.com"
+val githubActionsRegex = """^productionresultssa\d+\.blob\.core\.windows\.net$"""
+val githubActionsHosts =
+    listOf("0", "19", "20", "32", "007", "100", "999").map { "productionresultssa$it.blob.core.windows.net" }
+val githubActionsLongHost = "productionresultssa12345.blob.core.windows.net"
+val githubActionsLookalikes =
+    listOf(
+        "productionresultssa.blob.core.windows.net",
+        "productionresultssa32x.blob.core.windows.net",
+        "otherproductionresultssa32.blob.core.windows.net",
+        "sub.productionresultssa32.blob.core.windows.net",
+        "productionresultssa32.blobxcore.windows.net"
+    )
+val githubActionsExactPattern = Regex("""productionresultssa[0-9]{1,3}\.blob\.core\.windows\.net""")
+val githubActionsExactCount =
+    rules.count {
+        it.source == "rules/PROXY_DOMAIN.list" && it.type == "DOMAIN" && githubActionsExactPattern.matches(it.value)
+    }
+check(githubActionsExactCount == 1_110) {
+    "В PROXY_DOMAIN.list нужны все точные имена GitHub Actions с номерами из 1–3 цифр"
+}
+check(sourceManifest["github_actions_exact_rules"] == githubActionsExactCount.toString() &&
+    sourceManifest["v2fly_github_regex"] in setOf("0", "1")) { "Манифест GitHub Actions расходится с правилами" }
 val priorityOpenaiLookalike = "chatgpt-async-webps-prod-example.nalog.ru"
 val finalProxyCanaries =
     listOf(
@@ -978,6 +1000,7 @@ val finalProxyCanaries =
         "epicgames-download1.akamaized.net.evil.example",
         "epicgames-download10.akamaized.net",
         "sub.epicgames-download1.akamaized.net",
+        "productionresultssa32.blob.core.windows.net.evil.example",
         "chatgpt-async-webps-prod-demo-123.webpubsub.azure.com.evil.example"
     )
 
@@ -1013,6 +1036,8 @@ val expectations =
         "127.0.0.1" to "DIRECT"
     )
 foreignDirectCanaries.forEach { domain -> expectations[domain] = "DIRECT" }
+githubActionsHosts.forEach { domain -> expectations[domain] = "PROXY" }
+githubActionsLookalikes.forEach { domain -> expectations[domain] = "DIRECT" }
 finalProxyCanaries.forEach { domain -> expectations[domain] = "PROXY" }
 expectations.forEach { (target, expected) ->
     val actual = matchedRule(rules, target)
@@ -1028,7 +1053,7 @@ expectations.forEach { (target, expected) ->
         "$target: ожидался $expected, получен ${actual.policy} " +
             "(${actual.source}, ${actual.type}, ${actual.value})"
     }
-    if (target in setOf("openai.com", "chatgpt.com", dynamicOpenaiCanary)) {
+    if (target in githubActionsHosts || target in setOf("openai.com", "chatgpt.com", dynamicOpenaiCanary)) {
         check(actual.source == "rules/PROXY_DOMAIN.list") {
             "$target должен быть явно задан в PROXY_DOMAIN.list"
         }
@@ -1193,6 +1218,11 @@ fun verifyHapp() {
             nationalCanary to "DIRECT"
         )
     foreignDirectCanaries.forEach { domain -> domainExpectations[domain] = "DIRECT" }
+    (githubActionsHosts + githubActionsLongHost).forEach { domain -> domainExpectations[domain] = "PROXY" }
+    githubActionsLookalikes.forEach { domain -> domainExpectations[domain] = "DIRECT" }
+    check(proxyRules.any { it.type == "DOMAIN-REGEX" && it.value == githubActionsRegex }) {
+        "В Happ отсутствует исходное регулярное выражение GitHub Actions"
+    }
     domainExpectations.forEach { (domain, expected) ->
         val matched = proxyRules.firstOrNull { matchesDomain(it, domain) }
             ?: directRules.firstOrNull { matchesDomain(it, domain) }
@@ -1498,6 +1528,8 @@ fun verifyStashDns(remote: StashOverrideCheck, decodedProviders: Map<String, Lis
         "nalog.ru.evil.example" to global,
         "chatgpt-async-webps-prod-demo-123.webpubsub.azure.com.evil.example" to global
     )
+    githubActionsHosts.forEach { domain -> checks[domain] = global }
+    githubActionsLookalikes.forEach { domain -> checks[domain] = direct }
     checks.forEach { (domain, expected) ->
         check(resolversFor(domain) == expected) { "$path: неверный набор DNS для $domain" }
     }
@@ -1617,6 +1649,9 @@ fun verifyStash() {
                 expectedOrder.add("RULE-SET,$telegramIpProvider,RU-VPS,no-resolve")
             }
             expectedOrder.add("RULE-SET,$provider,$policy")
+            if (sourceName == "PROXY_DOMAIN.list") {
+                expectedOrder.add("DOMAIN-REGEX,$githubActionsRegex,RU-VPS")
+            }
         } else if (line != "GEOIP,RU,DIRECT") {
             expectedOrder.add(parts.mapIndexed { index, part ->
                 when {
@@ -1647,6 +1682,7 @@ fun verifyStash() {
             // Полный синтаксис этих правил уже проверен при сравнении с expectedOrder.
             "PROTOCOL" -> listOf(Rule("PROTOCOL", parts[1], parts[2], "stash:rules"))
             "AND" -> listOf(Rule("AND", parts[2].substringBefore('/'), parts.last(), "stash:rules", true))
+            "DOMAIN-REGEX" -> listOf(Rule(parts[0], parts[1], parts[2], "stash:rules"))
             "RULE-SET" -> {
                 val suffix = parts.getOrNull(3)?.let { ",$it" }.orEmpty()
                 checkNotNull(decodedProviders[parts[1]]).map { rule ->
@@ -1789,6 +1825,10 @@ fun verifyStash() {
         check(rule.type == "FINAL" && rule.policy == "PROXY") {
             "Stash $domain ошибочно совпал с правилом локальной зоны"
         }
+    }
+    val (githubRoute, githubLookups) = routeWithDns(githubActionsLongHost, "213.24.64.175")
+    check(githubRoute.type == "DOMAIN-REGEX" && githubRoute.policy == "PROXY" && githubLookups == 0) {
+        "Stash: длинный номер хранилища GitHub Actions должен совпасть до DIRECT для windows.net и IP-фазы"
     }
     val unknownRu = routeWithDns("unlisted-routing-check.example", "213.24.64.175")
     check(unknownRu.first.policy == "DIRECT" && unknownRu.second == 1) {

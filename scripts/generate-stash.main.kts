@@ -181,6 +181,10 @@ activeLines(Path.of("shadowrocket.conf")).forEach { line ->
                 // Внутри одного исходного списка все правила имеют одинаковую политику.
                 provider.inlineRules.forEach { rule -> stashRules.add("$rule,$policy") }
                 stashRules.add("RULE-SET,${provider.name},$policy")
+                if (provider.name == "ru-proxy-domain") {
+                    // Длинные номера хранилищ GitHub Actions должны совпасть раньше DIRECT для windows.net.
+                    stashRules.add("""DOMAIN-REGEX,^productionresultssa\d+\.blob\.core\.windows\.net$,$policy""")
+                }
             }
             "DOMAIN", "DOMAIN-SUFFIX", "DOMAIN-WILDCARD", "DOMAIN-KEYWORD" -> {
                 check(parts.size == 3) { "Некорректное доменное правило: $line" }

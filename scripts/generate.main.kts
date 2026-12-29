@@ -523,7 +523,7 @@ fun geositeEntry(name: String, rules: List<String>): ByteArray {
         val domainType =
             when (type) {
                 "DOMAIN-KEYWORD" -> 0
-                "DOMAIN-WILDCARD" -> 1
+                "DOMAIN-WILDCARD", "DOMAIN-REGEX" -> 1
                 "DOMAIN-SUFFIX" -> 2
                 "DOMAIN" -> 3
                 else -> error("Нельзя перенести $rule в Happ geosite.dat")
@@ -755,14 +755,19 @@ fun existingRules(path: Path): Set<String>? =
 
 fun validateGeneratedRuleCount(
     path: Path,
-    rules: List<String>
+    generated: List<String>
 ) {
+    // Сравниваем выпуски без сгенерированных имён GitHub. Их полноту проверяет verify-routing.
+    fun comparable(rules: List<String>): List<String> =
+        if (path.fileName.toString() == "PROXY_DOMAIN.list") rules.filterNot { it in githubActionsRules } else rules
+
+    val rules = comparable(generated)
     check(rules.isNotEmpty()) {
         "Список ${path.fileName} неожиданно пуст"
     }
 
     // Оба выпуска сравниваются в одной форме, включая переход с несжатых списков.
-    val previousRules = existingRules(path)?.let { minimizeDomainRules(it.toList()).toSet() }
+    val previousRules = existingRules(path)?.let { comparable(minimizeDomainRules(it.toList())).toSet() }
     if (previousRules != null && previousRules.isNotEmpty()) {
         val previousRuleCount = previousRules.size
         check(rules.size.toLong() * 100 >= previousRuleCount.toLong() * 70) {
@@ -809,6 +814,8 @@ fun validateSourceCount(name: String, count: Int, previous: Map<String, Int>) {
 var taggedDomainRulesSkipped = 0
 var knownOpenaiRegexSkipped = 0
 var knownEpicRegexSkipped = 0
+val githubActionsRegex = """^productionresultssa\d+\.blob\.core\.windows\.net$"""
+var githubActionsRegexCount = 0
 
 fun geositeRules(
     category: String,
@@ -833,6 +840,11 @@ fun geositeRules(
                 line == """regexp:^chatgpt-async-webps-prod-\S+-\d+\.webpubsub\.azure\.com$"""
             ) {
                 knownOpenaiRegexSkipped++
+                return@flatMap emptyList<String>()
+            }
+            if (category == "github" && line == "regexp:$githubActionsRegex") {
+                // Учитываем regexp один раз. Категория microsoft повторно включает github.
+                if (visited.size == 1) githubActionsRegexCount++
                 return@flatMap emptyList<String>()
             }
             if (category == "epicgames" &&
@@ -916,6 +928,24 @@ val proxyCategoryRules =
 // Wildcard ограничен сервисным префиксом и зоной Azure, но не повторяет исходный regexp полностью.
 val manualProxyRules = listOf("DOMAIN-WILDCARD,chatgpt-async-webps-prod-*-*.webpubsub.azure.com")
 val proxyDomainRules = (proxyCategoryRules + manualProxyRules).distinct().sorted()
+// При откате v2fly к прежним 20 записям full: сохраняем маршруты для новых хранилищ.
+check(githubActionsRegexCount == 1 || githubActionsRegexCount == 0 && (0..19).all {
+    "DOMAIN,productionresultssa$it.blob.core.windows.net" in proxyCategoryRules
+}) { "В github ожидался один известный regexp GitHub Actions или прежние 20 имён" }
+// Точные имена для Shadowrocket, автообновляемого набора Stash и его DNS. Сохраняем ведущие нули.
+val githubActionsRules =
+    listOf(10, 100, 1_000)
+        .flatMapIndexed { index, limit ->
+            (0 until limit).map { number ->
+                val suffix = number.toString().padStart(index + 1, '0')
+                "DOMAIN,productionresultssa$suffix.blob.core.windows.net"
+            }
+        }
+        .toSet()
+val expandedProxyRules =
+    (proxyDomainRules + githubActionsRules)
+        .distinct()
+        .sorted()
 val directDomainRules =
     geositeRules("category-ru", v2flyBaseUrl)
         .distinct()
@@ -994,7 +1024,7 @@ fun proxyRuleOverlapsPriority(rule: String, priority: String): Boolean {
 }
 
 priorityDomains.forEach { priority ->
-    check(proxyDomainRules.none { rule -> proxyRuleOverlapsPriority(rule, priority) }) {
+    check(expandedProxyRules.none { rule -> proxyRuleOverlapsPriority(rule, priority) }) {
         "Приоритетный DIRECT-домен $priority перекрыт v2fly PROXY"
     }
 }
@@ -1131,7 +1161,7 @@ fun generatedDomainRuleFile(path: Path, rules: List<String>, sourceCommit: Strin
 if (samePolicyVersion) {
     // Пороги исходных объёмов сохраняются отдельно от минимизированных результатов.
     mapOf(
-        "proxy_rules_total" to proxyDomainRules.size,
+        "v2fly_proxy_rules" to proxyCategoryRules.size,
         "v2fly_direct_rules" to directDomainRules.size,
         "foreign_direct_rules_total" to directForeignRules.size,
         "refilter_community_rules" to communityProxyRules.size,
@@ -1140,7 +1170,7 @@ if (samePolicyVersion) {
 }
 
 generatedFiles[rulesDirectory.resolve("PROXY_DOMAIN.list")] =
-    generatedDomainRuleFile(rulesDirectory.resolve("PROXY_DOMAIN.list"), proxyDomainRules, v2flyCommit)
+    generatedDomainRuleFile(rulesDirectory.resolve("PROXY_DOMAIN.list"), expandedProxyRules, v2flyCommit)
 generatedFiles[rulesDirectory.resolve("PROXY_REFILTER_COMMUNITY.list")] =
     generatedDomainRuleFile(
         rulesDirectory.resolve("PROXY_REFILTER_COMMUNITY.list"),
@@ -1209,7 +1239,11 @@ val ipCheckProxyDomains =
         "iplocate.io",
         "showip.net"
     )
-val happProxyRules = optimizedDomainRules("ROUTING-PROXY.list", proxyDomainRules + filteredReFilterRules)
+val happProxyRules =
+    optimizedDomainRules(
+        "ROUTING-PROXY.list",
+        proxyDomainRules + "DOMAIN-REGEX,$githubActionsRegex" + filteredReFilterRules
+    )
 val happDirectRules =
     optimizedDomainRules(
         "ROUTING-DIRECT.list",
@@ -1305,7 +1339,9 @@ generatedFiles[manifestPath] =
         appendLine("v2fly_proxy_categories=${proxyCategories.joinToString(",")}")
         appendLine("v2fly_proxy_rules=${proxyCategoryRules.size}")
         appendLine("manual_proxy_rules=${manualProxyRules.size}")
-        appendLine("proxy_rules_total=${proxyDomainRules.size}")
+        appendLine("proxy_rules_total=${expandedProxyRules.size}")
+        appendLine("v2fly_github_regex=$githubActionsRegexCount")
+        appendLine("github_actions_exact_rules=${githubActionsRules.size}")
         appendLine("v2fly_direct_rules=${directDomainRules.size}")
         appendLine("v2fly_foreign_direct_categories=${directForeignCategories.joinToString(",")}")
         appendLine("v2fly_foreign_direct_rules=${foreignCategoryRules.size}")
@@ -1344,7 +1380,7 @@ generatedValidationFiles.forEach { (path, content) -> Files.writeString(path, co
 listOf("BLOCK_DOMAIN.list", "BLOCK_IP.list", "PROXY_IP.list").forEach { name ->
     Files.deleteIfExists(rulesDirectory.resolve(name))
 }
-println("v2fly PROXY: ${proxyDomainRules.size} входных правил")
+println("v2fly PROXY: ${proxyDomainRules.size} входных правил и ${githubActionsRules.size} точных имён GitHub Actions")
 println("v2fly DIRECT: ${directDomainRules.size} входных правил")
 println("v2fly зарубежный DIRECT: ${directForeignRules.size} входных правил")
 println("DIRECT_IP.list: ${directIpRules.size} правил")
