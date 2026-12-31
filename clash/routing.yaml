@@ -1,0 +1,271 @@
+# Independent RU Routing для Clash на iPhone. Импортируйте как схему правил в профиль со своими узлами.
+mode: rule
+proxy-groups:
+  - name: RU-VPS
+    type: select
+    include-all: true
+    empty-fallback: REJECT
+
+rule-providers:
+  # Одни и те же исключения для DNS и маршрутов, в том числе длинные номера хранилищ GitHub Actions.
+  ru-proxy-exceptions:
+    type: inline
+    behavior: classical
+    payload:
+      - 'DOMAIN-SUFFIX,2ip.ru'
+      - 'DOMAIN-SUFFIX,2ip.io'
+      - 'DOMAIN-SUFFIX,ipify.org'
+      - 'DOMAIN-SUFFIX,ifconfig.me'
+      - 'DOMAIN-SUFFIX,ip.sb'
+      - 'DOMAIN-SUFFIX,checkip.amazonaws.com'
+      - 'DOMAIN-SUFFIX,ipapi.is'
+      - 'DOMAIN-SUFFIX,iplocate.io'
+      - 'DOMAIN-SUFFIX,showip.net'
+      - 'DOMAIN-WILDCARD,chatgpt-async-webps-prod-*-*.webpubsub.azure.com'
+      - 'DOMAIN-REGEX,^productionresultssa\d+\.blob\.core\.windows\.net$'
+
+  # Встроенные записи HTTP-наборов действуют до загрузки полного списка или его кэша.
+  ru-proxy-domain:
+    type: http
+    behavior: domain
+    format: yaml
+    url: https://raw.githubusercontent.com/Safronov-N/ru-routing-profiles/main/stash/rules/proxy-domain.yaml
+    proxy: RU-VPS
+    interval: 21600
+    payload:
+      - '+.youtube.by'
+      - '+.youtube.com.by'
+      - '+.youtube.ru'
+      - '+.youtube.com'
+      - '+.youtu.be'
+      - '+.ytimg.com'
+      - '+.googlevideo.com'
+      - '+.telegram.org'
+      - '+.telegram.me'
+      - '+.telegram-cdn.org'
+      - '+.t.me'
+      - '+.chatgpt.com'
+      - '+.openai.com'
+      - '+.github.com'
+      - '+.githubusercontent.com'
+      - '+.instagram.com'
+      - '+.discord.com'
+      - '+.x.com'
+      - '+.twitter.com'
+      - '+.t.co'
+      - '+.twimg.com'
+      - 'mask.icloud.com'
+      - 'mask-h2.icloud.com'
+
+  ru-direct-priority-domain:
+    type: http
+    behavior: domain
+    format: yaml
+    url: https://raw.githubusercontent.com/Safronov-N/ru-routing-profiles/main/stash/rules/direct-priority-domain.yaml
+    proxy: RU-VPS
+    interval: 21600
+    payload:
+      - '+.gosuslugi.ru'
+      - '+.nalog.ru'
+      - '+.ozon.ru'
+      - '+.wildberries.ru'
+      - '+.netmonet.co'
+      - '+.steampowered.com'
+      - '+.steamserver.net'
+      - '+.steamcontent.com'
+      - '+.steamstatic.com'
+      - '+.steamusercontent.com'
+      - '+.steamgames.com'
+      - '+.steamcommunity.com'
+      - 'steampipe.akamaized.net'
+      - 'steamcdn-a.akamaihd.net'
+      - 'steamuserimages-a.akamaihd.net'
+      - '+.cdn-apple.com'
+      - '+.apps.apple.com'
+      - '+.itunes.apple.com'
+      - '+.mzstatic.com'
+      - '+.icloud-content.com'
+      - 'appldnld.apple.com'
+      - 'swcdn.apple.com'
+      - 'swdist.apple.com'
+      - 'swdownload.apple.com'
+      - 'devimages-cdn.apple.com'
+      - 'download.developer.apple.com'
+
+  ru-proxy-refilter-community:
+    type: http
+    behavior: domain
+    format: yaml
+    url: https://raw.githubusercontent.com/Safronov-N/ru-routing-profiles/main/stash/rules/proxy-refilter-community.yaml
+    proxy: RU-VPS
+    interval: 21600
+    payload:
+      - '+.4pda.ru'
+      - '+.abook-club.ru'
+      - '+.appstorrent.ru'
+      - '+.colta.ru'
+      - '+.ej.ru'
+      - '+.exler.ru'
+      - '+.megapeer.ru'
+      - '+.nintendo.ru'
+      - '+.onlinesim.ru'
+      - '+.pcbway.ru'
+      - '+.php.su'
+      - '+.polit.ru'
+      - '+.republic.ru'
+      - '+.torrent.by'
+
+  ru-proxy-refilter-domain:
+    type: http
+    behavior: domain
+    format: yaml
+    url: https://raw.githubusercontent.com/Safronov-N/ru-routing-profiles/main/stash/rules/proxy-refilter-domain.yaml
+    proxy: RU-VPS
+    interval: 21600
+
+  ru-direct-domain:
+    type: http
+    behavior: domain
+    format: yaml
+    url: https://raw.githubusercontent.com/Safronov-N/ru-routing-profiles/main/stash/rules/direct-domain.yaml
+    proxy: RU-VPS
+    interval: 21600
+    payload:
+      - '+.ru'
+      - '+.xn--p1ai'
+      - '+.su'
+      - '+.by'
+
+  ru-direct-foreign-domain:
+    type: http
+    behavior: domain
+    format: yaml
+    url: https://raw.githubusercontent.com/Safronov-N/ru-routing-profiles/main/stash/rules/direct-foreign-domain.yaml
+    proxy: RU-VPS
+    interval: 21600
+
+  ru-direct-ip:
+    type: http
+    behavior: ipcidr
+    format: yaml
+    url: https://raw.githubusercontent.com/Safronov-N/ru-routing-profiles/main/stash/rules/direct-ip.yaml
+    proxy: RU-VPS
+    interval: 21600
+    # Локальный адрес из DNS остаётся прямым и до загрузки полного набора.
+    payload:
+      - '10.0.0.0/8'
+      - '100.64.0.0/10'
+      - '127.0.0.0/8'
+      - '169.254.0.0/16'
+      - '172.16.0.0/12'
+      - '192.168.0.0/16'
+      - '::1/128'
+      - 'fc00::/7'
+      - 'fe80::/10'
+
+  telegram-ip:
+    type: http
+    behavior: ipcidr
+    format: text
+    url: https://core.telegram.org/resources/cidr.txt
+    proxy: RU-VPS
+    interval: 21600
+    payload:
+      - '91.108.56.0/22'
+      - '91.108.4.0/22'
+      - '91.108.8.0/22'
+      - '91.108.16.0/22'
+      - '91.108.12.0/22'
+      - '149.154.160.0/20'
+      - '91.105.192.0/23'
+      - '91.108.20.0/22'
+      - '185.76.151.0/24'
+      - '2001:b28:f23d::/48'
+      - '2001:b28:f23f::/48'
+      - '2001:67c:4e8::/48'
+      - '2001:b28:f23c::/48'
+      - '2a0a:f280::/32'
+
+dns:
+  enable: true
+  enhanced-mode: fake-ip
+  fake-ip-filter:
+    - '+.local'
+    - '+.home.arpa'
+  respect-rules: true
+  # Адрес самого VPS должен определяться до установления туннеля.
+  default-nameserver:
+    - 'https://77.88.8.8/dns-query'
+    - 'https://8.8.4.4/dns-query'
+  proxy-server-nameserver:
+    - 'https://77.88.8.8/dns-query'
+    - 'https://8.8.4.4/dns-query'
+  nameserver:
+    - 'https://1.1.1.1/dns-query'
+    - 'https://8.8.8.8/dns-query'
+  fallback: []
+  # Национальные зоны входят в ru-direct-domain после исключений для прокси.
+  nameserver-policy:
+    '+.local': system
+    '+.home.arpa': system
+    '+.webpubsub.azure.com':
+      - 'https://1.1.1.1/dns-query'
+      - 'https://8.8.8.8/dns-query'
+    'rule-set:ru-proxy-exceptions':
+      - 'https://1.1.1.1/dns-query'
+      - 'https://8.8.8.8/dns-query'
+    'rule-set:ru-proxy-domain':
+      - 'https://1.1.1.1/dns-query'
+      - 'https://8.8.8.8/dns-query'
+    'rule-set:ru-direct-priority-domain':
+      - 'https://77.88.8.8/dns-query'
+      - 'https://8.8.4.4/dns-query'
+    'rule-set:ru-proxy-refilter-community':
+      - 'https://1.1.1.1/dns-query'
+      - 'https://8.8.8.8/dns-query'
+    'rule-set:ru-proxy-refilter-domain':
+      - 'https://1.1.1.1/dns-query'
+      - 'https://8.8.8.8/dns-query'
+    'rule-set:ru-direct-domain':
+      - 'https://77.88.8.8/dns-query'
+      - 'https://8.8.4.4/dns-query'
+    'rule-set:ru-direct-foreign-domain':
+      - 'https://77.88.8.8/dns-query'
+      - 'https://8.8.4.4/dns-query'
+
+rules:
+  - 'PROTOCOL,MTPROTO,RU-VPS'
+  # DoH по IP до доменных правил. Прямые исключения ограничены TCP/443.
+  - 'IP-CIDR,1.1.1.1/32,RU-VPS,no-resolve'
+  - 'IP-CIDR,8.8.8.8/32,RU-VPS,no-resolve'
+  - 'AND,((IP-CIDR,77.88.8.8/32,no-resolve),(DST-PORT,443),(NETWORK,TCP)),DIRECT'
+  - 'AND,((IP-CIDR,8.8.4.4/32,no-resolve),(DST-PORT,443),(NETWORK,TCP)),DIRECT'
+  # Локальная сеть и mDNS без предварительного разрешения домена.
+  - 'IP-CIDR,10.0.0.0/8,DIRECT,no-resolve'
+  - 'IP-CIDR,100.64.0.0/10,DIRECT,no-resolve'
+  - 'IP-CIDR,127.0.0.0/8,DIRECT,no-resolve'
+  - 'IP-CIDR,169.254.0.0/16,DIRECT,no-resolve'
+  - 'IP-CIDR,172.16.0.0/12,DIRECT,no-resolve'
+  - 'IP-CIDR,192.168.0.0/16,DIRECT,no-resolve'
+  - 'IP-CIDR6,::1/128,DIRECT,no-resolve'
+  - 'IP-CIDR6,fc00::/7,DIRECT,no-resolve'
+  - 'IP-CIDR6,fe80::/10,DIRECT,no-resolve'
+  - 'IP-CIDR,224.0.0.251/32,DIRECT,no-resolve'
+  - 'IP-CIDR6,ff02::fb/128,DIRECT,no-resolve'
+  - 'DOMAIN-SUFFIX,local,DIRECT'
+  - 'DOMAIN-SUFFIX,home.arpa,DIRECT'
+  - 'RULE-SET,ru-proxy-exceptions,RU-VPS'
+  - 'RULE-SET,ru-proxy-domain,RU-VPS'
+  - 'RULE-SET,ru-direct-priority-domain,DIRECT'
+  - 'RULE-SET,ru-proxy-refilter-community,RU-VPS'
+  - 'DOMAIN-SUFFIX,ru,DIRECT'
+  - 'DOMAIN-SUFFIX,xn--p1ai,DIRECT'
+  - 'DOMAIN-SUFFIX,su,DIRECT'
+  - 'DOMAIN-SUFFIX,by,DIRECT'
+  - 'RULE-SET,ru-proxy-refilter-domain,RU-VPS'
+  - 'RULE-SET,ru-direct-domain,DIRECT'
+  - 'RULE-SET,ru-direct-foreign-domain,DIRECT'
+  # Только последний IP-набор может инициировать DNS для неизвестного домена.
+  - 'RULE-SET,telegram-ip,RU-VPS,no-resolve'
+  - 'RULE-SET,ru-direct-ip,DIRECT'
+  - 'MATCH,RU-VPS'
