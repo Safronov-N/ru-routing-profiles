@@ -193,7 +193,17 @@ activeLines(Path.of("shadowrocket.conf")).forEach { line ->
                 } else {
                     validateSpecialRule(type, parts[1])
                 }
-                stashRules.add("$type,${parts[1]},${stashPolicy(parts[2])}")
+                // Пропускаем точный DIRECT, если его уже покрывает приоритетный набор Stash.
+                val host = parts[1]
+                val priority = providers["ru-direct-priority-domain"]
+                if (type == "DOMAIN" && parts[2] == "DIRECT" && priority != null) {
+                    val covered = priority.payload.any { entry ->
+                        val domain = entry.removePrefix("+.")
+                        host == domain || (entry.startsWith("+.") && host.endsWith(".$domain"))
+                    }
+                    if (covered) return@forEach
+                }
+                stashRules.add("$type,$host,${stashPolicy(parts[2])}")
             }
             "IP-CIDR", "IP-CIDR6" -> {
                 check(parts.size in 3..4 && (parts.size == 3 || parts[3] == "no-resolve")) {

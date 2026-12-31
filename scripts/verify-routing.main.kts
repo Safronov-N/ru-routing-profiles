@@ -955,6 +955,9 @@ check(nationalCanaryRule.type == "DOMAIN-SUFFIX" && nationalCanaryRule.value == 
 }
 println("$nationalCanary → DIRECT (национальная зона перед PROXY_REFILTER_DOMAIN.list)")
 
+val shadowrocketDirectHosts =
+    listOf("updates.cdn-apple.com", "updates-http.cdn-apple.com", "login.steampowered.com")
+val broadReFilterIndex = rules.indexOfFirst { it.source == "rules/PROXY_REFILTER_DOMAIN.list" }
 val foreignDirectCanaries =
     listOf(
         "apple.com",
@@ -1035,6 +1038,7 @@ val expectations =
         "10.1.2.3" to "DIRECT",
         "127.0.0.1" to "DIRECT"
     )
+shadowrocketDirectHosts.forEach { domain -> expectations[domain] = "DIRECT" }
 foreignDirectCanaries.forEach { domain -> expectations[domain] = "DIRECT" }
 githubActionsHosts.forEach { domain -> expectations[domain] = "PROXY" }
 githubActionsLookalikes.forEach { domain -> expectations[domain] = "DIRECT" }
@@ -1067,6 +1071,12 @@ expectations.forEach { (target, expected) ->
         check(actual.source.startsWith("shadowrocket.conf:")) {
             "$target должен быть задан явно в shadowrocket.conf"
         }
+    }
+    if (target in shadowrocketDirectHosts) {
+        check(
+            actual.type == "DOMAIN" && actual.value == target && actual.source.startsWith("shadowrocket.conf:") &&
+                rules.indexOf(actual) in (nationalIndices.last() + 1) until broadReFilterIndex
+        ) { "$target должен иметь точное правило DIRECT между национальными зонами и общим Re-filter" }
     }
     if (target in foreignDirectCanaries) {
         check(actual.source == "rules/DIRECT_FOREIGN_DOMAIN.list") {
@@ -1652,7 +1662,7 @@ fun verifyStash() {
             if (sourceName == "PROXY_DOMAIN.list") {
                 expectedOrder.add("DOMAIN-REGEX,$githubActionsRegex,RU-VPS")
             }
-        } else if (line != "GEOIP,RU,DIRECT") {
+        } else if (line != "GEOIP,RU,DIRECT" && shadowrocketDirectHosts.none { line == "DOMAIN,$it,DIRECT" }) {
             expectedOrder.add(parts.mapIndexed { index, part ->
                 when {
                     index == 0 && part == "FINAL" -> "MATCH"
@@ -1731,11 +1741,13 @@ fun verifyStash() {
         }
         if (conflicts.isNotEmpty()) println("::warning::Stash DIRECT $host перекрывает community: $conflicts")
     }
-    listOf(
-        "login.steampowered.com", "cmp2-fra1.steamserver.net", "cache.steamcontent.com", "steampipe.akamaized.net",
-        "updates.cdn-apple.com", "appleid.cdn-apple.com", "is1-ssl.mzstatic.com", "files.icloud-content.com",
-        "swcdn.apple.com", "download.developer.apple.com"
-    ).forEach { target ->
+    val directDownloadCanaries =
+        shadowrocketDirectHosts + listOf(
+            "cmp2-fra1.steamserver.net", "cache.steamcontent.com", "steampipe.akamaized.net",
+            "appleid.cdn-apple.com", "is1-ssl.mzstatic.com", "files.icloud-content.com",
+            "swcdn.apple.com", "download.developer.apple.com"
+        )
+    directDownloadCanaries.forEach { target ->
         val route = matchedRule(stashRules, target)
         check(route.source == prioritySource && route.policy == "DIRECT") {
             "Stash: $target должен идти напрямую раньше Re-filter"
