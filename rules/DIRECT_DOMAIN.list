@@ -1,5 +1,5 @@
 # Сгенерировано из проверенного источника
-# Source commit: 6b562c47662274fd1c274e0ff6add469d31e3d14
+# Source commit: 5d526cdba0b04c91c4324bf258c25025ac2dbae7
 DOMAIN,kp-config-smart-tv.akamaized.net
 DOMAIN,kp-configs-smart-tv.s3.eu-central-1.amazonaws.com
 DOMAIN-SUFFIX,1440.space
@@ -221,6 +221,7 @@ DOMAIN-SUFFIX,gismeteo.by
 DOMAIN-SUFFIX,gismeteo.com
 DOMAIN-SUFFIX,gismeteo.net
 DOMAIN-SUFFIX,gismeteo.st
+DOMAIN-SUFFIX,glinka.app
 DOMAIN-SUFFIX,gogettaxi.org
 DOMAIN-SUFFIX,goicq.org
 DOMAIN-SUFFIX,goodline.info
