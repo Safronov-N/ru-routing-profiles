@@ -131,18 +131,20 @@ fun verifyMrs(name: String, behavior: Int) {
 }
 
 fun verifyProfile() {
-    val base = "https://raw.githubusercontent.com/Safronov-N/ru-routing-profiles/main"
-    val template = Files.readString(Path.of("clash/routing.yaml"))
-    val profile = Files.readString(Path.of("clash/routing-iphone.yaml"))
-    check(profile.startsWith("# ")) { "Нет заголовка сгенерированной схемы" }
-    var restored = profile.substringAfter('\n')
-    for (name in listOf("proxy-refilter-domain", "direct-ip")) {
-        val mrs = "    format: mrs\n    url: $base/clash/rules/$name.mrs\n"
-        val yaml = "    format: yaml\n    url: $base/stash/rules/$name.yaml\n"
-        check(mrs in restored) { "В схеме не найден набор $name.mrs" }
-        restored = restored.replaceFirst(mrs, yaml)
+    val base = "https://raw.githubusercontent.com/Safronov-N/ru-routing-profiles/main/clash/rules"
+    val profile = Files.readString(Path.of("clash/routing.yaml"))
+    val providers = mapOf("proxy-refilter-domain" to "domain", "direct-ip" to "ipcidr")
+    for ((name, behavior) in providers) {
+        val header = "  ru-$name:\n    type: http\n    behavior: $behavior\n"
+        val source = "    format: mrs\n    url: $base/$name.mrs\n"
+        check(header + source in profile) {
+            "В clash/routing.yaml ожидался набор ru-$name в формате MRS ($behavior)"
+        }
     }
-    check(restored == template) { "В схеме iPhone изменилось что-то кроме формата и адресов двух наборов" }
+    val rules = profile.lines()
+    check(rules.count { it.trim() == "format: mrs" } == providers.size) { "Неверное число наборов MRS" }
+    check("  - 'RULE-SET,ru-proxy-refilter-domain,RU-VPS'" in rules) { "Нет маршрута Re-filter через RU-VPS" }
+    check("  - 'RULE-SET,ru-direct-ip,DIRECT'" in rules) { "Нет маршрута DIRECT для ru-direct-ip" }
 }
 
 verifyProfile()

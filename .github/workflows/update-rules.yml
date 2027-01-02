@@ -67,7 +67,7 @@ jobs:
       - name: Проверить маршруты
         run: kotlinc -script scripts/verify-routing.main.kts
 
-      - name: Собрать и проверить MRS для Clash на iPhone
+      - name: Собрать и проверить MRS для Clash
         run: |
           kotlinc -script scripts/generate-clash.main.kts
           kotlinc -script scripts/verify-clash.main.kts
@@ -139,7 +139,7 @@ jobs:
       - name: Проверить маршруты
         run: kotlinc -script scripts/verify-routing.main.kts
 
-      - name: Собрать и проверить MRS для Clash на iPhone
+      - name: Собрать и проверить MRS для Clash
         run: |
           kotlinc -script scripts/generate-clash.main.kts
           kotlinc -script scripts/verify-clash.main.kts
@@ -150,7 +150,7 @@ jobs:
       - name: Опубликовать изменения
         run: |
           outputs=(rules shadowrocket.conf happ stash data/public_suffix_list.dat)
-          outputs+=(clash/routing-iphone.yaml clash/rules/proxy-refilter-domain.mrs clash/rules/direct-ip.mrs)
+          outputs+=(clash/rules/proxy-refilter-domain.mrs clash/rules/direct-ip.mrs)
           if ! git status --porcelain -- "${outputs[@]}" | grep -q .; then
             echo "Правила не изменились"
             exit 0

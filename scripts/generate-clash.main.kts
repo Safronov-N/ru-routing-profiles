@@ -151,27 +151,14 @@ fun encodeMrs(entries: List<String>, behavior: String): ByteArray {
     }
 }
 
-val base = "https://raw.githubusercontent.com/Safronov-N/ru-routing-profiles/main"
-val directory = Path.of("clash")
-val template = Files.readString(directory.resolve("routing.yaml"))
+val directory = Path.of("clash/rules")
 val providers = mapOf("proxy-refilter-domain" to "domain", "direct-ip" to "ipcidr")
 val outputs = linkedMapOf<Path, ByteArray>()
-var profile = template
 for ((name, behavior) in providers) {
-    val prefix = "  ru-$name:\n    type: http\n    behavior: $behavior\n    format: "
-    val source = "${prefix}yaml\n    url: $base/stash/rules/$name.yaml\n"
-    val target = "${prefix}mrs\n    url: $base/clash/rules/$name.mrs\n"
-    check(profile.indexOf(source) >= 0 && profile.indexOf(source) == profile.lastIndexOf(source)) {
-        "В clash/routing.yaml ожидался один HTTP-набор ru-$name с типом $behavior"
-    }
-    profile = profile.replace(source, target)
     val entries = readPayload(name)
     val bytes = encodeMrs(entries, behavior)
-    outputs[directory.resolve("rules/$name.mrs")] = bytes
+    outputs[directory.resolve("$name.mrs")] = bytes
     println("Clash ru-$name: ${entries.size} записей, ${bytes.size} байт MRS")
 }
-Files.createDirectories(directory.resolve("rules"))
+Files.createDirectories(directory)
 outputs.forEach { (path, bytes) -> Files.write(path, bytes) }
-val notice = "# Сгенерировано scripts/generate-clash.main.kts из clash/routing.yaml. Не редактировать вручную.\n"
-Files.writeString(directory.resolve("routing-iphone.yaml"), "$notice$profile")
-println("Создана схема clash/routing-iphone.yaml")

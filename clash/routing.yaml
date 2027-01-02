@@ -1,4 +1,4 @@
-# Independent RU Routing для Clash на iPhone. Импортируйте как схему правил в профиль со своими узлами.
+# Independent RU Routing для Clash. Импортируйте как схему правил в профиль со своими узлами.
 mode: rule
 proxy-groups:
   - name: RU-VPS
@@ -119,8 +119,8 @@ rule-providers:
   ru-proxy-refilter-domain:
     type: http
     behavior: domain
-    format: yaml
-    url: https://raw.githubusercontent.com/Safronov-N/ru-routing-profiles/main/stash/rules/proxy-refilter-domain.yaml
+    format: mrs
+    url: https://raw.githubusercontent.com/Safronov-N/ru-routing-profiles/main/clash/rules/proxy-refilter-domain.mrs
     proxy: RU-VPS
     interval: 21600
 
@@ -148,8 +148,8 @@ rule-providers:
   ru-direct-ip:
     type: http
     behavior: ipcidr
-    format: yaml
-    url: https://raw.githubusercontent.com/Safronov-N/ru-routing-profiles/main/stash/rules/direct-ip.yaml
+    format: mrs
+    url: https://raw.githubusercontent.com/Safronov-N/ru-routing-profiles/main/clash/rules/direct-ip.mrs
     proxy: RU-VPS
     interval: 21600
     # Локальный адрес из DNS остаётся прямым и до загрузки полного набора.
